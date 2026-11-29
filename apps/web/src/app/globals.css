@@ -6707,6 +6707,13 @@ thead th {
     padding: 16px;
   }
 
+  /* Sửa khoảng trống lớn ở đầu bảng (sales/support/finance/cms dùng chung): khi chuyển sang cột,
+     flex-basis 280px của khối tiêu đề bị hiểu thành chiều cao; thay bằng chiều cao tự nhiên. */
+  .finance-table-head > div {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
   .finance-table-head .button {
     width: 100%;
   }
