@@ -436,8 +436,10 @@ export function CheckInPageClient() {
         </div>
 
         <div className="section-gap" />
-        <form className="lookup-card" onSubmit={handleLookup}>
-          <div className="field-grid compact-grid">
+        {/* Thay thế: bố cục ô tra cứu dùng chung cho /manage-booking và /check-in
+            (trước đây hai trang mỗi nơi một kiểu lưới, ô và nút lệch hàng nhau). */}
+        <form className="lookup-card booking-lookup-form" onSubmit={handleLookup}>
+          <div className={accessToken ? "booking-lookup-fields is-member" : "booking-lookup-fields"}>
             <label className="field">
               <span>Mã đặt chỗ</span>
               <input
@@ -451,6 +453,7 @@ export function CheckInPageClient() {
                 }}
                 placeholder="Ví dụ: A6C2P1"
               />
+              <small>{accessToken ? "Booking gắn với email tài khoản đang đăng nhập." : "Bạn có thể làm thủ tục mà không cần đăng nhập."}</small>
             </label>
             {!accessToken ? (
               <>
@@ -466,6 +469,7 @@ export function CheckInPageClient() {
                     placeholder="tenban@gmail.com"
                     autoComplete="email"
                   />
+                  <small>Dùng đúng email liên hệ đã lưu trong booking.</small>
                 </label>
                 <label className="field">
                   <span>Mã OTP tra cứu</span>
@@ -484,46 +488,47 @@ export function CheckInPageClient() {
                 </label>
               </>
             ) : null}
-            <div className="field field-inline">
-              <span>Trạng thái</span>
-              <div className="surface-card">
-                <strong>
-                  {lookupState === "loading"
-                    ? "Đang tải..."
+          </div>
+          <div className="booking-lookup-footer">
+            <div className="booking-lookup-status" role="status" aria-live="polite" data-state={lookupState}>
+              <strong>
+                {lookupState === "loading"
+                  ? "Đang tải..."
+                  : lookupState === "success"
+                    ? "Đã tải dữ liệu"
+                    : lookupState === "error"
+                      ? "Tra cứu thất bại"
+                      : "Chưa tra cứu"}
+              </strong>
+              <p>
+                {lookupState === "idle"
+                  ? "Nhập PNR để xem hành khách và vé đủ điều kiện làm thủ tục."
+                  : lookupState === "loading"
+                    ? "Đang tải thông tin đặt chỗ."
                     : lookupState === "success"
-                      ? "Đã tải dữ liệu"
-                      : lookupState === "error"
-                        ? "Tra cứu thất bại"
-                        : "Chưa tra cứu"}
-                </strong>
-                <p>
-                  {lookupState === "idle"
-                    ? "Nhập PNR để xem hành khách và vé đủ điều kiện làm thủ tục."
-                    : lookupState === "loading"
-                      ? "Đang tải thông tin đặt chỗ."
-                      : lookupState === "success"
-                        ? "Đã sẵn sàng để chọn chặng và hành khách."
-                        : lookupError}
-                </p>
-              </div>
+                      ? "Đã sẵn sàng để chọn chặng và hành khách."
+                      : lookupError}
+              </p>
             </div>
-            {!accessToken ? (
+            <div className="booking-lookup-actions">
+              {!accessToken ? (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => void handleVerifyLookupOtp(bookingCode.trim().toUpperCase())}
+                  disabled={isVerifyingLookupOtp || lookupOtp.trim().length !== 6 || bookingCode.trim().length === 0}
+                >
+                  {isVerifyingLookupOtp ? "Đang xác minh..." : "Xác minh OTP"}
+                </button>
+              ) : null}
               <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => void handleVerifyLookupOtp(bookingCode.trim().toUpperCase())}
-                disabled={isVerifyingLookupOtp || lookupOtp.trim().length !== 6 || bookingCode.trim().length === 0}
+                type="submit"
+                className="button button-primary"
+                disabled={lookupState === "loading" || isSendingLookupOtp || isVerifyingLookupOtp}
               >
-                {isVerifyingLookupOtp ? "Đang xác minh..." : "Xác minh OTP"}
+                {lookupState === "loading" ? "Đang tải..." : "Tra cứu Check-in"}
               </button>
-            ) : null}
-            <button
-              type="submit"
-              className="button button-primary"
-              disabled={lookupState === "loading" || isSendingLookupOtp || isVerifyingLookupOtp}
-            >
-              {lookupState === "loading" ? "Đang tải..." : "Tra cứu Check-in"}
-            </button>
+            </div>
           </div>
         </form>
 

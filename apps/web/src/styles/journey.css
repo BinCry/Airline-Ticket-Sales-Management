@@ -506,3 +506,95 @@
     white-space: nowrap;
   }
 }
+
+/* Ô tra cứu mã đặt chỗ dùng chung cho /manage-booking và /check-in. */
+.booking-lookup-form {
+  display: grid;
+  gap: 18px;
+}
+
+.booking-lookup-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  /* Căn theo mép trên để dòng gợi ý dài/ngắn không làm lệch các ô cùng hàng. */
+  align-items: start;
+}
+
+.booking-lookup-fields.is-member {
+  grid-template-columns: minmax(0, 420px);
+}
+
+.booking-lookup-fields > .field {
+  min-width: 0;
+  align-content: start;
+}
+
+.booking-lookup-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.booking-lookup-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.booking-lookup-status strong {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.booking-lookup-status p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.booking-lookup-status[data-state="error"] {
+  border-color: color-mix(in srgb, var(--danger, #c0392b) 35%, var(--line));
+}
+
+.booking-lookup-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+.booking-lookup-actions .button {
+  min-width: 180px;
+}
+
+@media (max-width: 820px) {
+  .booking-lookup-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .booking-lookup-fields.is-member {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .booking-lookup-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .booking-lookup-actions {
+    flex-direction: column-reverse;
+  }
+
+  .booking-lookup-actions .button {
+    width: 100%;
+    min-width: 0;
+  }
+}
