@@ -395,3 +395,31 @@
   align-content: start;
 }
 
+/* Thanh tìm kiếm email vé ở /backoffice/support. */
+.support-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.support-filter-count {
+  margin: 0;
+  padding-bottom: 12px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .support-filter-bar {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .support-filter-count {
+    padding-bottom: 0;
+  }
+}

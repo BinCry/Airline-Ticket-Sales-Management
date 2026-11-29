@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { SectionHeading } from "@/components/section-heading";
 import { resolveApiClientErrorMessage } from "@/lib/api-client";
@@ -36,12 +36,44 @@ function formatDateTime(value: string | null) {
   return formatDateTimeText(value);
 }
 
+const TAT_CA_TRANG_THAI = "ALL";
+
+// Bổ sung: lọc danh sách email vé theo mã booking / email người nhận / tiêu đề và trạng thái gửi.
+// API trả toàn bộ outbox nên lọc ngay trên dữ liệu đã tải, không cần gọi lại máy chủ.
+export function locThongBaoHoTro(
+  notifications: BackofficeNotificationItem[],
+  tuKhoa: string,
+  trangThai: string
+): BackofficeNotificationItem[] {
+  const tuKhoaChuan = tuKhoa.trim().toLowerCase();
+
+  return notifications.filter((notification) => {
+    if (trangThai !== TAT_CA_TRANG_THAI && notification.status !== trangThai) {
+      return false;
+    }
+
+    if (!tuKhoaChuan) {
+      return true;
+    }
+
+    return [notification.bookingCode ?? "", notification.recipientEmail, notification.subject]
+      .some((giaTri) => giaTri.toLowerCase().includes(tuKhoaChuan));
+  });
+}
+
 export function BackofficeSupportPageClient() {
   const [state, setState] = useState<SupportState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notifications, setNotifications] = useState<BackofficeNotificationItem[]>([]);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [pendingNotificationId, setPendingNotificationId] = useState<number | null>(null);
+  const [searchKeyword, setSearchKeyword] = useState("");
+  const [statusFilter, setStatusFilter] = useState(TAT_CA_TRANG_THAI);
+  const filteredNotifications = useMemo(
+    () => locThongBaoHoTro(notifications, searchKeyword, statusFilter),
+    [notifications, searchKeyword, statusFilter]
+  );
+  const isFiltering = searchKeyword.trim().length > 0 || statusFilter !== TAT_CA_TRANG_THAI;
 
   useEffect(() => {
     setAccessToken(loadActiveAuthSession()?.accessToken ?? null);
@@ -122,6 +154,33 @@ export function BackofficeSupportPageClient() {
             </button>
           </div>
 
+          <div className="support-filter-bar" role="search">
+            <label className="field">
+              <span>Tìm theo mã booking hoặc email</span>
+              <input
+                type="search"
+                value={searchKeyword}
+                onChange={(event) => setSearchKeyword(event.target.value)}
+                placeholder="Ví dụ: DF88WP hoặc khach@gmail.com"
+                autoComplete="off"
+              />
+            </label>
+            <label className="field">
+              <span>Trạng thái gửi</span>
+              <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                <option value={TAT_CA_TRANG_THAI}>Tất cả trạng thái</option>
+                <option value="FAILED">Gửi lỗi</option>
+                <option value="PENDING">Đang chờ gửi</option>
+                <option value="SENT">Đã gửi</option>
+              </select>
+            </label>
+            <p className="support-filter-count" aria-live="polite">
+              {isFiltering
+                ? `${filteredNotifications.length}/${notifications.length} email khớp bộ lọc`
+                : `${notifications.length} email`}
+            </p>
+          </div>
+
           {errorMessage ? (
             <article className="booking-inline-error">
               <strong>Không thể tải dữ liệu</strong>
@@ -143,8 +202,8 @@ export function BackofficeSupportPageClient() {
                 </tr>
               </thead>
               <tbody>
-                {notifications.length > 0 ? (
-                  notifications.map((notification) => {
+                {filteredNotifications.length > 0 ? (
+                  filteredNotifications.map((notification) => {
                     const isSent = notification.status === "SENT";
                     const isWorking = pendingNotificationId === notification.id;
 
@@ -196,12 +255,18 @@ export function BackofficeSupportPageClient() {
                     <td colSpan={7}>
                       <article className="booking-inline-info">
                         <strong>
-                          {state === "loading" ? "Đang tải..." : "Không có email cần theo dõi"}
+                          {state === "loading"
+                            ? "Đang tải..."
+                            : isFiltering && notifications.length > 0
+                              ? "Không có email khớp bộ lọc"
+                              : "Không có email cần theo dõi"}
                         </strong>
                         <p>
                           {state === "loading"
                             ? "Đang tải danh sách email vé."
-                            : "Chưa có bản ghi notification nào trong outbox."}
+                            : isFiltering && notifications.length > 0
+                              ? "Thử từ khóa khác hoặc chọn lại trạng thái gửi."
+                              : "Chưa có bản ghi notification nào trong outbox."}
                         </p>
                       </article>
                     </td>
