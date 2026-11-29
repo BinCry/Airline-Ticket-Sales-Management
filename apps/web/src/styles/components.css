@@ -247,6 +247,12 @@
 .ui-overlay-drawer .ui-overlay-surface {
   inset: 0 0 0 auto;
   width: min(420px, calc(100vw - 24px));
+  /* Thay thế: trước đây ăn theo max-height calc(100dvh - 32px) của surface chung nên menu
+     điều hướng (641px trở lên) hụt 32px ở đáy, không phủ kín chiều cao màn hình. */
+  height: 100dvh;
+  max-height: 100dvh;
+  align-content: start;
+  overscroll-behavior-y: contain;
   padding: var(--space-6);
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
 }

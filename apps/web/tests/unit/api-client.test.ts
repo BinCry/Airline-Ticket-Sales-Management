@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ApiClientError,
+  applyRotatedAuthSession,
   refreshStoredAuthSession,
   requestApi,
   resolveApiClientErrorMessage
@@ -314,5 +315,94 @@ describe("api-client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     const retriedHeaders = fetchMock.mock.calls[2]?.[1]?.headers as Headers;
     expect(retriedHeaders.get("Authorization")).toBe("Bearer access-token-moi");
+  });
+
+  it("khong gui lai refresh token cu khi tab khac da doi token trong luc cho", async () => {
+    const stores = setupWindowStorage(createAuthSession({
+      accessTokenExpiresAt: "2000-01-01T00:00:00Z"
+    }));
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      // Tab khác đổi token xong trước khi tab này kịp nhận phản hồi -> backend báo 401 với token cũ.
+      stores.localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(createAuthSession({
+        accessToken: "access-token-tab-khac",
+        refreshToken: "refresh-token-tab-khac"
+      })));
+      return new Response(JSON.stringify({ message: "Refresh token khong hop le." }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" }
+      });
+    });
+    global.fetch = fetchMock as typeof fetch;
+
+    const refreshed = await refreshStoredAuthSession();
+
+    expect(refreshed?.accessToken).toBe("access-token-tab-khac");
+    expect(stores.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toContain("refresh-token-tab-khac");
+  });
+
+  it("khong dang xuat khi refresh bao 401 nhung access token van con han", async () => {
+    const stores = setupWindowStorage(createAuthSession({
+      accessTokenExpiresAt: "2099-01-01T00:00:00Z"
+    }));
+    global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      message: "Refresh token khong hop le."
+    }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" }
+    })) as typeof fetch;
+
+    await expect(refreshStoredAuthSession()).resolves.toBeNull();
+    expect(stores.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toContain("access-token-cu");
+  });
+
+  it("xoa phien khi refresh bao 401 va access token da het han", async () => {
+    const stores = setupWindowStorage(createAuthSession({
+      accessTokenExpiresAt: "2000-01-01T00:00:00Z"
+    }));
+    global.fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      message: "Refresh token khong hop le."
+    }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" }
+    })) as typeof fetch;
+
+    await expect(refreshStoredAuthSession()).resolves.toBeNull();
+    expect(stores.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull();
+  });
+
+  it("goi refresh dong thoi chi gui mot request", async () => {
+    setupWindowStorage(createAuthSession({
+      accessTokenExpiresAt: "2000-01-01T00:00:00Z"
+    }));
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(createAuthSession({
+      accessToken: "access-token-moi",
+      refreshToken: "refresh-token-moi"
+    })), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    }));
+    global.fetch = fetchMock as typeof fetch;
+
+    const [first, second] = await Promise.all([refreshStoredAuthSession(), refreshStoredAuthSession()]);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(first?.accessToken).toBe("access-token-moi");
+    expect(second?.accessToken).toBe("access-token-moi");
+  });
+
+  it("tab nhan phien moi khi dang giu dung refresh token vua bi doi", () => {
+    const stores = setupWindowStorage(createAuthSession());
+
+    expect(applyRotatedAuthSession({
+      type: "rotated",
+      previousRefreshToken: "refresh-token-khac",
+      authSession: createAuthSession({ refreshToken: "refresh-token-moi" })
+    })).toBe(false);
+    expect(applyRotatedAuthSession({
+      type: "rotated",
+      previousRefreshToken: "refresh-token-cu",
+      authSession: createAuthSession({ accessToken: "access-token-moi", refreshToken: "refresh-token-moi" })
+    })).toBe(true);
+    expect(stores.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toContain("refresh-token-moi");
   });
 });

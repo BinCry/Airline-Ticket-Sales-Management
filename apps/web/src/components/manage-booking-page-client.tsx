@@ -181,6 +181,9 @@ export function ManageBookingPageClient() {
   const [refundReason, setRefundReason] = useState("Không thể tiếp tục hành trình.");
   const [selectedRefundScopeKey, setSelectedRefundScopeKey] = useState<string>(KHOA_HOAN_TOAN_BO);
   const [isRefunding, setIsRefunding] = useState(false);
+  // Bổ sung: lỗi gửi yêu cầu hoàn vé hiển thị ngay trong hộp thoại (trước đây chỉ ghi vào lỗi tra cứu
+  // nằm dưới lớp phủ nên người dùng thấy trang như bị đứng).
+  const [refundErrorMessage, setRefundErrorMessage] = useState<string | null>(null);
   useEffect(()=>{
     if(!accessToken||!bookingOverview)return;
     const code=bookingOverview.bookingCode;
@@ -365,6 +368,7 @@ export function ManageBookingPageClient() {
     } else {
       setSelectedRefundScopeKey(danhSachNhomVeCoTheHoan[0]?.key ?? KHOA_HOAN_TOAN_BO);
     }
+    setRefundErrorMessage(null);
     setIsRefundModalOpen(true);
   }
 
@@ -374,6 +378,7 @@ export function ManageBookingPageClient() {
     }
 
     setIsRefunding(true);
+    setRefundErrorMessage(null);
 
     try {
       const nextBookingOverview = await createRefundRequest(
@@ -397,7 +402,14 @@ export function ManageBookingPageClient() {
         tone: "success"
       });
     } catch (error) {
-      setLookupError(resolveApiClientErrorMessage(error, "Không thể gửi yêu cầu hoàn vé."));
+      const message = resolveApiClientErrorMessage(error, "Không thể gửi yêu cầu hoàn vé.");
+      if (error instanceof ApiClientError && error.status === 401) {
+        // Phiên đăng nhập/tra cứu không còn hiệu lực: đóng hộp thoại để trả lại thao tác cho trang
+        // (thông báo lỗi đã hiện qua toast của requestApi).
+        setIsRefundModalOpen(false);
+        return;
+      }
+      setRefundErrorMessage(message);
     } finally {
       setIsRefunding(false);
     }
@@ -438,8 +450,10 @@ export function ManageBookingPageClient() {
         </div>
 
         <div className="section-gap" />
-        <form className="lookup-card" onSubmit={handleLookup}>
-          <div className="field-grid compact-grid manage-booking-lookup-grid">
+        {/* Thay thế: bố cục ô tra cứu dùng chung cho /manage-booking và /check-in
+            (trước đây hai trang mỗi nơi một kiểu lưới, ô và nút lệch hàng nhau). */}
+        <form className="lookup-card booking-lookup-form" onSubmit={handleLookup}>
+          <div className={accessToken ? "booking-lookup-fields is-member" : "booking-lookup-fields"}>
             <label className="field">
               <span>Mã đặt chỗ</span>
               <input
@@ -453,7 +467,7 @@ export function ManageBookingPageClient() {
                 }}
                 placeholder="Ví dụ: A6C2P1"
               />
-              <small>Bạn có thể tra cứu mà không cần đăng nhập.</small>
+              <small>{accessToken ? "Booking gắn với email tài khoản đang đăng nhập." : "Bạn có thể tra cứu mà không cần đăng nhập."}</small>
             </label>
             {!accessToken ? (
               <>
@@ -488,46 +502,42 @@ export function ManageBookingPageClient() {
                 </label>
               </>
             ) : null}
-            <div className="field field-inline">
-              <span>Trạng thái tra cứu</span>
-              <div className="surface-card manage-booking-status-card">
-                <strong>
-                  {lookupState === "loading"
-                    ? "Đang tải..."
+          </div>
+          <div className="booking-lookup-footer">
+            <div className="booking-lookup-status" role="status" aria-live="polite" data-state={lookupState}>
+              <strong>
+                {lookupState === "loading"
+                  ? "Đang tải..."
+                  : lookupState === "success"
+                    ? "Đã tải dữ liệu"
+                    : lookupState === "error"
+                      ? "Tra cứu thất bại"
+                      : "Chưa tra cứu"}
+              </strong>
+              <p>
+                {lookupState === "idle"
+                  ? "Nhập mã đặt chỗ để bắt đầu tra cứu."
+                  : lookupState === "loading"
+                    ? "Đang tải thông tin đặt chỗ."
                     : lookupState === "success"
-                      ? "Đã tải dữ liệu"
-                      : lookupState === "error"
-                        ? "Tra cứu thất bại"
-                        : "Chưa tra cứu"}
-                </strong>
-                <p>
-                  {lookupState === "idle"
-                    ? "Nhập mã đặt chỗ để bắt đầu tra cứu."
-                    : lookupState === "loading"
-                      ? "Đang tải thông tin đặt chỗ."
-                      : lookupState === "success"
-                        ? "Thông tin đặt chỗ đã sẵn sàng để kiểm tra."
-                        : lookupError}
-                </p>
-              </div>
+                      ? "Thông tin đặt chỗ đã sẵn sàng để kiểm tra."
+                      : lookupError}
+              </p>
             </div>
-            {!accessToken ? (
-              <button
-                type="button"
-                className="button button-secondary manage-booking-lookup-button"
-                onClick={() => void handleVerifyLookupOtp(bookingCode.trim().toUpperCase())}
-                disabled={isVerifyingLookupOtp || lookupOtp.trim().length !== 6 || bookingCode.trim().length === 0}
-              >
-                {isVerifyingLookupOtp ? "Đang xác minh..." : "Xác minh OTP"}
-              </button>
-            ) : null}
-            <div className="field manage-booking-lookup-action">
-              <span className="manage-booking-lookup-label-spacer" aria-hidden="true">
-                {"\u00a0"}
-              </span>
+            <div className="booking-lookup-actions">
+              {!accessToken ? (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => void handleVerifyLookupOtp(bookingCode.trim().toUpperCase())}
+                  disabled={isVerifyingLookupOtp || lookupOtp.trim().length !== 6 || bookingCode.trim().length === 0}
+                >
+                  {isVerifyingLookupOtp ? "Đang xác minh..." : "Xác minh OTP"}
+                </button>
+              ) : null}
               <button
                 type="submit"
-                className="button button-primary manage-booking-lookup-button"
+                className="button button-primary"
                 disabled={lookupState === "loading" || isSendingLookupOtp || isVerifyingLookupOtp}
               >
                 {lookupState === "loading" ? "Đang tải..." : "Tra cứu đặt chỗ"}
@@ -912,6 +922,13 @@ export function ManageBookingPageClient() {
               <article className="surface-card booking-inline-info">
                 <strong>Danh sách ticket được chọn</strong>
                 <p>{danhSachTicketDangChonHoan.map((ticket) => ticket.ticketNumber).join(", ")}</p>
+              </article>
+            ) : null}
+
+            {refundErrorMessage ? (
+              <article className="booking-inline-error" role="alert">
+                <strong>Chưa gửi được yêu cầu hoàn vé</strong>
+                <p>{refundErrorMessage}</p>
               </article>
             ) : null}
 

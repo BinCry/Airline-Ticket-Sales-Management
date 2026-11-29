@@ -2,6 +2,7 @@ import { pushToast, type ToastTone } from "@/lib/toast";
 import {
   AUTH_SESSION_REFRESH_WINDOW_MS,
   clearStoredAuthSession,
+  isAuthSessionExpired,
   loadStoredAuthSession,
   parseAuthSession,
   persistAuthSession,
@@ -135,6 +136,156 @@ function resolveStoredAuthSessionSource(stores: AuthSessionStores = resolveAuthS
   };
 }
 
+const AUTH_REFRESH_LOCK_NAME = "qlvmb-auth-refresh";
+export const AUTH_SESSION_BROADCAST_CHANNEL = "qlvmb-auth-session";
+
+export interface AuthSessionRotatedMessage {
+  type: "rotated";
+  previousRefreshToken: string;
+  authSession: AuthSession;
+}
+
+// Báo cho các tab khác (kể cả tab mở bằng liên kết có bản sao sessionStorage riêng)
+// rằng refresh token cũ đã được đổi, để tab đó không gửi lại token cũ rồi bị 401.
+function broadcastAuthSessionRotated(previousRefreshToken: string, authSession: AuthSession): void {
+  if (typeof BroadcastChannel === "undefined") {
+    return;
+  }
+
+  try {
+    const channel = new BroadcastChannel(AUTH_SESSION_BROADCAST_CHANNEL);
+    const message: AuthSessionRotatedMessage = { type: "rotated", previousRefreshToken, authSession };
+    channel.postMessage(message);
+    channel.close();
+  } catch {
+    return;
+  }
+}
+
+// Tab nhận tin: chỉ nhận phiên mới khi đang giữ đúng refresh token cũ vừa bị đổi.
+export function applyRotatedAuthSession(message: unknown): boolean {
+  if (!message || typeof message !== "object") {
+    return false;
+  }
+
+  const candidate = message as Partial<AuthSessionRotatedMessage>;
+  if (candidate.type !== "rotated" || typeof candidate.previousRefreshToken !== "string") {
+    return false;
+  }
+
+  const nextAuthSession = parseAuthSession(JSON.stringify(candidate.authSession ?? null));
+  const storedSource = resolveStoredAuthSessionSource();
+  if (
+    !nextAuthSession ||
+    !storedSource ||
+    storedSource.authSession.refreshToken !== candidate.previousRefreshToken
+  ) {
+    return false;
+  }
+
+  persistAuthSession(nextAuthSession, storedSource.shouldRemember, storedSource.stores);
+  return true;
+}
+
+// Khóa dùng chung giữa các tab (Web Locks API) để hai tab không cùng đổi một refresh token.
+// Trình duyệt không hỗ trợ thì chạy trực tiếp (vẫn có single-flight trong cùng tab).
+async function withCrossTabRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined"
+    ? (navigator as Navigator & { locks?: LockManager }).locks
+    : undefined;
+
+  if (!locks || typeof locks.request !== "function") {
+    return task();
+  }
+
+  try {
+    return await locks.request(AUTH_REFRESH_LOCK_NAME, task);
+  } catch {
+    return task();
+  }
+}
+
+async function performRefreshStoredAuthSession(
+  refreshTokenAtStart: string | null
+): Promise<AuthSession | null> {
+  const storedSource = resolveStoredAuthSessionSource();
+
+  if (!storedSource) {
+    return null;
+  }
+
+  // Bổ sung: tab khác (hoặc lượt refresh trước) đã đổi token trong lúc chờ khóa thì dùng luôn,
+  // không gửi lại refresh token cũ (backend xoay vòng token nên lần gửi lại sẽ bị 401 và đá đăng xuất).
+  if (
+    refreshTokenAtStart !== null &&
+    storedSource.authSession.refreshToken !== refreshTokenAtStart &&
+    !willAuthSessionExpireWithin(storedSource.authSession, AUTH_SESSION_REFRESH_WINDOW_MS)
+  ) {
+    return storedSource.authSession;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
+      body: JSON.stringify({
+        refreshToken: storedSource.authSession.refreshToken
+      }),
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json"
+      },
+      method: "POST"
+    });
+  } catch {
+    return null;
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      // Thay thế: trước đây 401/403 là xóa phiên ngay (bị logout oan khi token đã được đổi ở nơi khác).
+      // Nay đọc lại kho phiên: nếu đã có refresh token mới thì dùng phiên mới đó.
+      const latestSource = resolveStoredAuthSessionSource();
+      if (
+        latestSource &&
+        latestSource.authSession.refreshToken !== storedSource.authSession.refreshToken
+      ) {
+        return latestSource.authSession;
+      }
+
+      // 401 khi access token còn hạn: giữ phiên tới khi hết hạn thay vì đá ra ngay.
+      if (response.status === 401 && !isAuthSessionExpired(storedSource.authSession)) {
+        return null;
+      }
+
+      clearStoredAuthSession(storedSource.stores);
+    }
+
+    return null;
+  }
+
+  let responsePayload: unknown;
+  try {
+    responsePayload = await response.json();
+  } catch {
+    return null;
+  }
+
+  const refreshedAuthSession = parseAuthSession(JSON.stringify(responsePayload));
+
+  if (!refreshedAuthSession) {
+    return null;
+  }
+
+  persistAuthSession(
+    refreshedAuthSession,
+    storedSource.shouldRemember,
+    storedSource.stores
+  );
+  broadcastAuthSessionRotated(storedSource.authSession.refreshToken, refreshedAuthSession);
+  return refreshedAuthSession;
+}
+
 export async function refreshStoredAuthSession(): Promise<AuthSession | null> {
   if (typeof window === "undefined") {
     return null;
@@ -144,58 +295,10 @@ export async function refreshStoredAuthSession(): Promise<AuthSession | null> {
     return refreshSessionPromise;
   }
 
-  refreshSessionPromise = (async () => {
-    const storedSource = resolveStoredAuthSessionSource();
-
-    if (!storedSource) {
-      return null;
-    }
-
-    let response: Response;
-    try {
-      response = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
-        body: JSON.stringify({
-          refreshToken: storedSource.authSession.refreshToken
-        }),
-        cache: "no-store",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json"
-        },
-        method: "POST"
-      });
-    } catch {
-      return null;
-    }
-
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        clearStoredAuthSession(storedSource.stores);
-      }
-
-      return null;
-    }
-
-    let responsePayload: unknown;
-    try {
-      responsePayload = await response.json();
-    } catch {
-      return null;
-    }
-
-    const refreshedAuthSession = parseAuthSession(JSON.stringify(responsePayload));
-
-    if (!refreshedAuthSession) {
-      return null;
-    }
-
-    persistAuthSession(
-      refreshedAuthSession,
-      storedSource.shouldRemember,
-      storedSource.stores
-    );
-    return refreshedAuthSession;
-  })();
+  const refreshTokenAtStart = resolveStoredAuthSessionSource()?.authSession.refreshToken ?? null;
+  refreshSessionPromise = withCrossTabRefreshLock(() =>
+    performRefreshStoredAuthSession(refreshTokenAtStart)
+  );
 
   try {
     return await refreshSessionPromise;
@@ -333,7 +436,7 @@ export async function requestApi<TResponse>(
           pushToast({
             message: error.message,
             tone: "danger",
-            title: "Káº¿t ná»‘i tháº¥t báº¡i"
+            title: "Kết nối thất bại"
           });
         }
         throw error;

@@ -356,7 +356,8 @@ export default function BookingCheckoutPage() {
 
   async function handleLocalPaymentConfirmation() {
     const guard = paymentGuardRef.current;
-    if (!bookingCode || isPaying || isPaymentClosed || session?.sessionMode !== "local" || session.paymentStatus !== "pending" || guard.operation || guard.blocked) {
+    // Thay thế: bỏ điều kiện sessionMode === "local" để nhân viên xác nhận được cả phiên live.
+    if (!bookingCode || isPaying || isPaymentClosed || !coTheXacNhanThanhToanThuCong(session, authPermissions) || guard.operation || guard.blocked) {
       return;
     }
 

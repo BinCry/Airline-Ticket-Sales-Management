@@ -383,3 +383,43 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Form tạo chuyến mới: căn các ô theo mép trên để ô có dòng gợi ý (sân bay đi/đến)
+   không đẩy lệch các ô cùng hàng (thay cho align-items: end của .compact-grid). */
+.backoffice-operations-anchor .compact-grid {
+  align-items: start;
+}
+
+.operations-create-flight-grid > .field {
+  min-width: 0;
+  align-content: start;
+}
+
+/* Thanh tìm kiếm email vé ở /backoffice/support. */
+.support-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.support-filter-count {
+  margin: 0;
+  padding-bottom: 12px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .support-filter-bar {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .support-filter-count {
+    padding-bottom: 0;
+  }
+}
