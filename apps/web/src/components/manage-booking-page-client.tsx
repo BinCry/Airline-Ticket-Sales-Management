@@ -181,6 +181,9 @@ export function ManageBookingPageClient() {
   const [refundReason, setRefundReason] = useState("Không thể tiếp tục hành trình.");
   const [selectedRefundScopeKey, setSelectedRefundScopeKey] = useState<string>(KHOA_HOAN_TOAN_BO);
   const [isRefunding, setIsRefunding] = useState(false);
+  // Bổ sung: lỗi gửi yêu cầu hoàn vé hiển thị ngay trong hộp thoại (trước đây chỉ ghi vào lỗi tra cứu
+  // nằm dưới lớp phủ nên người dùng thấy trang như bị đứng).
+  const [refundErrorMessage, setRefundErrorMessage] = useState<string | null>(null);
   useEffect(()=>{
     if(!accessToken||!bookingOverview)return;
     const code=bookingOverview.bookingCode;
@@ -365,6 +368,7 @@ export function ManageBookingPageClient() {
     } else {
       setSelectedRefundScopeKey(danhSachNhomVeCoTheHoan[0]?.key ?? KHOA_HOAN_TOAN_BO);
     }
+    setRefundErrorMessage(null);
     setIsRefundModalOpen(true);
   }
 
@@ -374,6 +378,7 @@ export function ManageBookingPageClient() {
     }
 
     setIsRefunding(true);
+    setRefundErrorMessage(null);
 
     try {
       const nextBookingOverview = await createRefundRequest(
@@ -397,7 +402,14 @@ export function ManageBookingPageClient() {
         tone: "success"
       });
     } catch (error) {
-      setLookupError(resolveApiClientErrorMessage(error, "Không thể gửi yêu cầu hoàn vé."));
+      const message = resolveApiClientErrorMessage(error, "Không thể gửi yêu cầu hoàn vé.");
+      if (error instanceof ApiClientError && error.status === 401) {
+        // Phiên đăng nhập/tra cứu không còn hiệu lực: đóng hộp thoại để trả lại thao tác cho trang
+        // (thông báo lỗi đã hiện qua toast của requestApi).
+        setIsRefundModalOpen(false);
+        return;
+      }
+      setRefundErrorMessage(message);
     } finally {
       setIsRefunding(false);
     }
@@ -912,6 +924,13 @@ export function ManageBookingPageClient() {
               <article className="surface-card booking-inline-info">
                 <strong>Danh sách ticket được chọn</strong>
                 <p>{danhSachTicketDangChonHoan.map((ticket) => ticket.ticketNumber).join(", ")}</p>
+              </article>
+            ) : null}
+
+            {refundErrorMessage ? (
+              <article className="booking-inline-error" role="alert">
+                <strong>Chưa gửi được yêu cầu hoàn vé</strong>
+                <p>{refundErrorMessage}</p>
               </article>
             ) : null}
 
