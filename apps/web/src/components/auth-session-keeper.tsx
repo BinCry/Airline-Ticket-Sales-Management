@@ -2,7 +2,11 @@
 
 import { useEffect, useRef } from "react";
 
-import { refreshStoredAuthSession } from "@/lib/api-client";
+import {
+  applyRotatedAuthSession,
+  AUTH_SESSION_BROADCAST_CHANNEL,
+  refreshStoredAuthSession
+} from "@/lib/api-client";
 import {
   AUTH_SESSION_REFRESH_WINDOW_MS,
   loadStoredAuthSession,
@@ -123,8 +127,12 @@ export function AuthSessionKeeper() {
       clearRefreshTimer();
     }
 
+    // Thay thế: trước đây mỗi lần focus/đổi tab/có mạng lại đều ép refresh (forceRefresh = true),
+    // làm refresh token bị xoay liên tục; nếu người dùng tải lại trang đúng lúc đó thì phản hồi bị mất,
+    // token trong máy đã bị thu hồi và lần sau gọi refresh nhận 401 rồi bị đăng xuất.
+    // Nay chỉ kiểm tra lại và chỉ refresh khi token đã hết hạn hoặc sắp hết hạn.
     function handleFocus() {
-      void maintainSession(true);
+      void maintainSession();
     }
 
     function handleVisibilityChange() {
@@ -132,17 +140,37 @@ export function AuthSessionKeeper() {
         return;
       }
 
-      void maintainSession(true);
+      void maintainSession();
     }
 
     function handleOnline() {
-      void maintainSession(true);
+      void maintainSession();
+    }
+
+    // Tab khác đã đổi phiên (localStorage) thì lên lịch lại theo phiên mới.
+    function handleStorage() {
+      scheduleByStoredSession();
+    }
+
+    let rotationChannel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        rotationChannel = new BroadcastChannel(AUTH_SESSION_BROADCAST_CHANNEL);
+        rotationChannel.onmessage = (event: MessageEvent) => {
+          if (applyRotatedAuthSession(event.data)) {
+            scheduleByStoredSession();
+          }
+        };
+      } catch {
+        rotationChannel = null;
+      }
     }
 
     void maintainSession();
 
     window.addEventListener("focus", handleFocus);
     window.addEventListener("online", handleOnline);
+    window.addEventListener("storage", handleStorage);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
@@ -150,6 +178,8 @@ export function AuthSessionKeeper() {
       clearRefreshTimer();
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener("storage", handleStorage);
+      rotationChannel?.close();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, []);
