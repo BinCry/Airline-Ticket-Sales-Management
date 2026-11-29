@@ -7,11 +7,17 @@ export function laPhienThanhToanLocalDangCho(session: ApiPaymentSessionResponse 
   return Boolean(session) && session!.sessionMode === "local" && session!.paymentStatus === "pending";
 }
 
-// Thay thế: trước đây chỉ xét phiên local nên khách cũng thấy nút nhưng API luôn trả 401/403;
-// nay chỉ nhân viên có quyền bán vé mới được xác nhận thanh toán thủ công.
+export function laPhienThanhToanDangCho(session: ApiPaymentSessionResponse | null): boolean {
+  return Boolean(session) && session!.paymentStatus === "pending";
+}
+
+// Chỉ nhân viên có quyền bán vé (backoffice.sales) mới được xác nhận thanh toán thủ công.
+// Thay thế: trước đây còn bắt buộc phiên "local", nên trên môi trường thật (SePay live/QR) nhân viên CSKH
+// không thấy nút "Tôi đã hoàn tất thanh toán" (C-03.01). API /api/payments/callback không phân biệt chế độ phiên,
+// nên nay nhân viên xác nhận được cả phiên live khi khách đã chuyển khoản/thanh toán tại quầy.
 export function coTheXacNhanThanhToanThuCong(
   session: ApiPaymentSessionResponse | null,
   permissions: readonly string[] = []
 ): boolean {
-  return laPhienThanhToanLocalDangCho(session) && permissions.includes(QUYEN_XAC_NHAN_THANH_TOAN_THU_CONG);
+  return laPhienThanhToanDangCho(session) && permissions.includes(QUYEN_XAC_NHAN_THANH_TOAN_THU_CONG);
 }

@@ -50,13 +50,24 @@ describe("checkout-payment", () => {
     expect(laPhienThanhToanLocalDangCho(null)).toBe(false);
   });
 
-  it("khong cho phep xac nhan thu cong voi phien live", () => {
+  it("cho phep nhan vien ban ve xac nhan thu cong ca phien live (C-03.01)", () => {
     expect(
       coTheXacNhanThanhToanThuCong(
         taoPhienThanhToan({
           sessionMode: "live"
         }),
         QUYEN_NHAN_VIEN
+      )
+    ).toBe(true);
+  });
+
+  it("khach hang khong thay nut xac nhan thu cong voi phien live", () => {
+    expect(
+      coTheXacNhanThanhToanThuCong(
+        taoPhienThanhToan({
+          sessionMode: "live"
+        }),
+        ["customer.self_service"]
       )
     ).toBe(false);
   });
