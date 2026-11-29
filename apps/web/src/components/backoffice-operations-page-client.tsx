@@ -237,15 +237,25 @@ function taoDanhSachHangVeCoDinh(baseFare: number, aircraftType: AircraftTypeIte
   }; });
 }
 
-function capNhatSoTienHopLe(value: string, giaMacDinh: number): number {
+// Thay thế: trước đây ô trống bị ép về giá cũ nên không xóa hết được chữ số;
+// nay ô trống trả về 0 (hiển thị rỗng) để người dùng xóa và gõ lại tự nhiên, kiểm tra > 0 khi lưu.
+export function capNhatSoTienHopLe(value: string): number {
   const phanSo = value.replace(/\D/g, "");
-  const giaDaNhap = Number(phanSo);
-  if (!Number.isFinite(giaDaNhap) || giaDaNhap < 1) {
-    return giaMacDinh;
+  if (!phanSo) {
+    return 0;
   }
 
-  return Math.round(giaDaNhap);
+  const giaDaNhap = Number(phanSo);
+  return Number.isFinite(giaDaNhap) ? Math.round(giaDaNhap) : 0;
 }
+
+// Ô tiền hiển thị rỗng khi giá trị là 0 để không bị dính số 0 ở đầu.
+export function hienThiOSoTien(value: number | null | undefined): string {
+  return value && value > 0 ? String(value) : "";
+}
+
+const THONG_BAO_GIA_KHONG_HOP_LE = "Vui lòng nhập giá gốc Phổ thông tiết kiệm lớn hơn 0.";
+const THONG_BAO_GIAM_GIA_KHONG_HOP_LE = "Vui lòng nhập số tiền giảm của voucher lớn hơn 0.";
 
 export function buildVoucherDraft(voucher: BackofficeVoucherItem): BackofficeVoucherUpdateInput {
   return {
@@ -525,6 +535,11 @@ export function BackofficeOperationsPageClient() {
       return;
     }
 
+    if (!(flightForm.baseFare > 0)) {
+      setErrorMessage(THONG_BAO_GIA_KHONG_HOP_LE);
+      return;
+    }
+
     setPendingFlightAction("create-flight");
     setErrorMessage(null);
     try {
@@ -562,6 +577,10 @@ export function BackofficeOperationsPageClient() {
     }
     const draft = drafts[flightId];
     if (!draft) {
+      return;
+    }
+    if (draft.baseFare !== null && draft.baseFare < 1) {
+      setErrorMessage(THONG_BAO_GIA_KHONG_HOP_LE);
       return;
     }
 
@@ -655,6 +674,11 @@ export function BackofficeOperationsPageClient() {
       return;
     }
 
+    if (!(voucherForm.discountAmount > 0)) {
+      setVoucherErrorMessage(THONG_BAO_GIAM_GIA_KHONG_HOP_LE);
+      return;
+    }
+
     setPendingVoucherAction("create-voucher");
     setVoucherErrorMessage(null);
     try {
@@ -693,6 +717,10 @@ export function BackofficeOperationsPageClient() {
     const draft = voucherDrafts[voucherId];
     const voucher = vouchers.find(item => item.voucherId === voucherId);
     if (!draft || !voucher) {
+      return;
+    }
+    if (getVoucherSource(voucher.source) !== "BIRTHDAY" && !(draft.discountAmount > 0)) {
+      setVoucherErrorMessage(THONG_BAO_GIAM_GIA_KHONG_HOP_LE);
       return;
     }
 
@@ -843,7 +871,7 @@ export function BackofficeOperationsPageClient() {
               title="Bổ sung chuyến bay vào hệ thống khai thác"
               description="Chọn tàu bay ACTIVE, nhập hành trình và giá gốc. Số ghế và vùng hạng vé lấy từ layout tàu bay."
             />
-            <div className="field-grid compact-grid">
+            <div className="field-grid compact-grid operations-create-flight-grid">
               <label className="field"><span>Tàu bay cho chuyến mới</span>
                 <select value={flightForm.aircraftId ?? ""} onChange={(event) => updateFlightFormField("aircraftId", Number(event.target.value) || null)}>
                   <option value="">Chọn tàu bay ACTIVE</option>
@@ -856,6 +884,14 @@ export function BackofficeOperationsPageClient() {
                   value={flightForm.code}
                   onChange={(event) => updateFlightFormField("code", event.target.value)}
                   placeholder="Ví dụ: VN6201"
+                />
+              </label>
+              <label className="field">
+                <span>Cửa ra tàu</span>
+                <input
+                  value={flightForm.gate}
+                  onChange={(event) => updateFlightFormField("gate", event.target.value)}
+                  placeholder="Ví dụ: G8"
                 />
               </label>
               <label className="field">
@@ -903,6 +939,19 @@ export function BackofficeOperationsPageClient() {
                 </small>
               </label>
               <label className="field">
+                <span>Giá gốc Phổ thông tiết kiệm</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={hienThiOSoTien(flightForm.baseFare)}
+                  placeholder="Ví dụ: 1200000"
+                  onChange={(event) =>
+                    updateFlightFormField("baseFare", capNhatSoTienHopLe(event.target.value))
+                  }
+                />
+              </label>
+              <label className="field">
                 <span>Giờ cất cánh</span>
                 <DateTimeField
                   value={flightForm.departureAt}
@@ -914,26 +963,6 @@ export function BackofficeOperationsPageClient() {
                 <DateTimeField
                   value={flightForm.arrivalAt}
                   onChange={(nextValue) => updateFlightFormField("arrivalAt", nextValue)}
-                />
-              </label>
-              <label className="field">
-                <span>Cửa ra tàu</span>
-                <input
-                  value={flightForm.gate}
-                  onChange={(event) => updateFlightFormField("gate", event.target.value)}
-                  placeholder="Ví dụ: G8"
-                />
-              </label>
-              <label className="field">
-                <span>Giá gốc Phổ thông tiết kiệm</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  value={flightForm.baseFare}
-                  onChange={(event) =>
-                    updateFlightFormField("baseFare", capNhatSoTienHopLe(event.target.value, flightForm.baseFare))
-                  }
                 />
               </label>
               <label className="field result-grid-span-full">
@@ -1162,13 +1191,13 @@ export function BackofficeOperationsPageClient() {
                             type="text"
                             inputMode="numeric"
                             pattern="[0-9]*"
-                            value={draft?.baseFare ?? flight.baseFare}
+                            value={hienThiOSoTien(draft?.baseFare ?? flight.baseFare)}
                             onChange={(event) =>
                               setDrafts((current) => ({
                                 ...current,
                                 [flight.flightId]: {
                                   ...(draft ?? buildFlightDraft(flight)),
-                                  baseFare: capNhatSoTienHopLe(event.target.value, draft?.baseFare ?? flight.baseFare)
+                                  baseFare: capNhatSoTienHopLe(event.target.value)
                                 }
                               }))
                             }
@@ -1359,11 +1388,11 @@ export function BackofficeOperationsPageClient() {
                     type="text"
                     inputMode="numeric"
                     pattern="[0-9]*"
-                    value={voucherForm.discountAmount}
+                    value={hienThiOSoTien(voucherForm.discountAmount)}
                     onChange={(event) =>
                       setVoucherForm((current) => ({
                         ...current,
-                        discountAmount: capNhatSoTienHopLe(event.target.value, current.discountAmount)
+                        discountAmount: capNhatSoTienHopLe(event.target.value)
                       }))
                     }
                   />
@@ -1572,16 +1601,13 @@ export function BackofficeOperationsPageClient() {
                           type="text"
                           inputMode="numeric"
                           pattern="[0-9]*"
-                          value={isBirthdayVoucher ? voucher.discountAmount : draft?.discountAmount ?? voucher.discountAmount}
+                          value={hienThiOSoTien(isBirthdayVoucher ? voucher.discountAmount : draft?.discountAmount ?? voucher.discountAmount)}
                           onChange={(event) =>
                             setVoucherDrafts((current) => ({
                               ...current,
                               [voucher.voucherId]: {
                                 ...(draft ?? buildVoucherDraft(voucher)),
-                                discountAmount: capNhatSoTienHopLe(
-                                  event.target.value,
-                                  draft?.discountAmount ?? voucher.discountAmount
-                                )
+                                discountAmount: capNhatSoTienHopLe(event.target.value)
                               }
                             }))
                           }

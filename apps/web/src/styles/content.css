@@ -383,3 +383,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Form tạo chuyến mới: căn các ô theo mép trên để ô có dòng gợi ý (sân bay đi/đến)
+   không đẩy lệch các ô cùng hàng (thay cho align-items: end của .compact-grid). */
+.backoffice-operations-anchor .compact-grid {
+  align-items: start;
+}
+
+.operations-create-flight-grid > .field {
+  min-width: 0;
+  align-content: start;
+}
+
