@@ -134,7 +134,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\smoke-check-flight-search.ps1
   - ngày về `2026-05-26`
 
 ## Tài khoản test nội bộ
-- Mật khẩu mặc định cho 4 tài khoản đăng nhập: `25102006Qu@n`
+- Mật khẩu mặc định cho 4 tài khoản đăng nhập liên hệ leader
 
 | Vai trò | Email đăng nhập | Ghi chú |
 | --- | --- | --- |
