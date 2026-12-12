@@ -105,15 +105,10 @@ export default async function HomePage() {
             <p>
               So sánh giờ bay, chọn hạng vé và bắt đầu hành trình ngay tại đây.
             </p>
-            <div className="home-hero-demo-actions">
-              <Link href="#ci-cd-demo" className="button home-hero-demo-link" prefetch={false}>
-                CI/CD Demo
-              </Link>
-              <Link href="/manage-booking" className="text-button home-hero-manage-link">
-                Đã có vé? Quản lý đặt chỗ
-                <span aria-hidden="true">→</span>
-              </Link>
-            </div>
+            <Link href="/manage-booking" className="text-button home-hero-manage-link">
+              Đã có vé? Quản lý đặt chỗ
+              <span aria-hidden="true">→</span>
+            </Link>
             <div className="hero-photo-ribbon home-hero-photo-ribbon">
               <div className="hero-photo-card hero-photo-card-large">
                 <Image
@@ -154,38 +149,6 @@ export default async function HomePage() {
               <p>{item.note}</p>
             </article>
           ))}
-        </div>
-      </section>
-
-      <section id="ci-cd-demo" className="section ci-cd-demo-section" aria-labelledby="ci-cd-demo-title">
-        <div className="container">
-          <header className="ci-cd-demo-heading">
-            <span className="section-eyebrow">Quy trình phát hành</span>
-            <h2 id="ci-cd-demo-title">CI/CD Demo</h2>
-            <p>Minh họa cách thay đổi trên website được kiểm tra trước khi nhóm phát hành.</p>
-          </header>
-
-          <ol className="ci-cd-demo-steps" aria-label="Các bước CI/CD của dự án">
-            <li className="surface-card ci-cd-demo-step">
-              <span className="ci-cd-demo-step-number" aria-hidden="true">01</span>
-              <h3>Đẩy nhánh tính năng</h3>
-              <p>Mỗi thay đổi được làm trên nhánh riêng, tách biệt với nhánh chính.</p>
-            </li>
-            <li className="surface-card ci-cd-demo-step">
-              <span className="ci-cd-demo-step-number" aria-hidden="true">02</span>
-              <h3>CI kiểm tra tự động</h3>
-              <p>Workflow <code>ci-web</code> chạy unit test, Playwright smoke test và build web.</p>
-            </li>
-            <li className="surface-card ci-cd-demo-step">
-              <span className="ci-cd-demo-step-number" aria-hidden="true">03</span>
-              <h3>Rà soát pull request</h3>
-              <p>Nhóm xem kết quả kiểm tra và duyệt thay đổi; triển khai production thuộc workflow riêng.</p>
-            </li>
-          </ol>
-
-          <p className="ci-cd-demo-scope">
-            Nút này chỉ cuộn đến nội dung minh họa tĩnh; không gọi API nghiệp vụ, đặt vé, thanh toán hay triển khai.
-          </p>
         </div>
       </section>
 

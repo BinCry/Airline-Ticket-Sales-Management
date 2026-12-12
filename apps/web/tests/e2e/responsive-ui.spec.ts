@@ -104,23 +104,6 @@ test("HoloCraft có lối tắt phù hợp trên header desktop và menu di đ�
   expect(await link.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 });
 
-test("nút CI/CD Demo chỉ điều hướng tới phần minh họa tĩnh", async ({ page }) => {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  const demoLink = page.getByRole("link", { name: "CI/CD Demo", exact: true });
-  await expect(demoLink).toHaveAttribute("href", "#ci-cd-demo");
-  const buttonBounds = await demoLink.boundingBox();
-  expect(buttonBounds?.width).toBeGreaterThanOrEqual(140);
-  expect(buttonBounds?.height).toBeGreaterThanOrEqual(48);
-  await expect(demoLink).toHaveCSS("background-color", "rgb(23, 106, 58)");
-
-  await demoLink.click();
-  await expect(page).toHaveURL(/#ci-cd-demo$/);
-  await expect(page.getByRole("heading", { level: 2, name: "CI/CD Demo" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Các bước CI/CD của dự án" }).getByRole("listitem")).toHaveCount(3);
-  await expect(page.getByText(/không gọi API nghiệp vụ/)).toBeVisible();
-});
-
 test("bố cục vẫn dùng được ở màn hình 320px và mobile landscape", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-mobile");
 
