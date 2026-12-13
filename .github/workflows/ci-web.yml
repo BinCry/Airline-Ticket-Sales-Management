@@ -12,7 +12,6 @@ on:
       - "package-lock.json"
   push:
     branches:
-      - main
       - "feat/**"
       - "fix/**"
       - "refactor/**"
