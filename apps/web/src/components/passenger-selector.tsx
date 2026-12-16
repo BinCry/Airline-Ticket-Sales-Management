@@ -27,15 +27,18 @@ function totalPassengers(counts: PassengerCounts) {
 }
 
 export function PassengerSelector({
+  compact = false,
   counts,
   onChange
 }: {
+  compact?: boolean;
   counts: PassengerCounts;
   onChange: (counts: PassengerCounts) => void;
 }) {
   const [open, setOpen] = useState(false);
   const titleId = useId();
   const total = totalPassengers(counts);
+  const summary = `${counts.adult} người lớn · ${counts.child} trẻ em · ${counts.infant} em bé`;
 
   function canDecrease(group: PassengerGroup) {
     if (group === "adult") return counts.adult > 1 && counts.adult - 1 >= counts.infant;
@@ -62,12 +65,14 @@ export function PassengerSelector({
         <button
           type="button"
           className="passenger-selector-trigger"
+          title={compact ? summary : undefined}
+          aria-label={compact ? `${total} khách: ${summary}` : undefined}
           onClick={() => setOpen(true)}
           aria-haspopup="dialog"
           aria-expanded={open}
         >
           <strong>{total} khách</strong>
-          <small>{counts.adult} người lớn · {counts.child} trẻ em · {counts.infant} em bé</small>
+          {!compact && <small>{summary}</small>}
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
             <path d="m7 5 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

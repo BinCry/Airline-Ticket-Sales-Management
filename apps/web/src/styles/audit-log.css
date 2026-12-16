@@ -162,6 +162,10 @@
   .audit-log-page .audit-log-filter-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .audit-log-page .audit-log-filter-grid > .field:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 768px) {

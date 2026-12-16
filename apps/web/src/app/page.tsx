@@ -1126,16 +1126,8 @@ export default async function HomePage() {
           margin-top: 24px;
         }
 
-        .home-hero-search-shell .search-footer > div:first-child {
-          min-width: 0;
-          flex: 1 1 auto;
-        }
-
         .home-hero-search-shell .search-footer > .button-primary {
-          /* Cố định bề rộng tối thiểu 180px để cả "Tìm chuyến bay" và "Đang mở kết quả" không bị nhảy kích thước hay tràn viền */
-          flex: 0 0 180px;
-          min-width: 180px;
-          white-space: nowrap;
+          width: 100%;
         }
 
         .home-hero-search-shell .search-footer .button-primary {
@@ -2239,16 +2231,6 @@ export default async function HomePage() {
             border-radius: 24px;
           }
 
-          .home-hero-search-shell .search-footer {
-            align-items: stretch;
-            flex-direction: column;
-          }
-
-          .home-hero-search-shell .search-footer > .button-primary {
-            flex: 0 0 auto;
-            width: 100%;
-          }
-
           .home-hero-search-shell .toggle-group {
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 6px;
@@ -2265,10 +2247,6 @@ export default async function HomePage() {
             white-space: normal;
             overflow-wrap: anywhere;
             text-wrap: balance;
-          }
-
-          .home-hero-search-shell .toggle:last-child {
-            grid-column: 1 / -1;
           }
 
           .journey-showcase {
@@ -2330,14 +2308,6 @@ export default async function HomePage() {
 
           .home-hero-stat-grid {
             gap: 14px;
-          }
-
-          .home-hero-search-shell .toggle-group {
-            grid-template-columns: 1fr;
-          }
-
-          .home-hero-search-shell .toggle:last-child {
-            grid-column: auto;
           }
 
           .home-destination-grid {

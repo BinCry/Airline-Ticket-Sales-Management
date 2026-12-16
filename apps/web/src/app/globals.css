@@ -2080,8 +2080,16 @@ img {
 }
 
 .lookup-card .compact-grid {
-  grid-template-columns: minmax(220px, 0.9fr) minmax(260px, 1fr) minmax(180px, 0.72fr);
-  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+}
+
+.lookup-card .compact-grid > .button {
+  min-height: 52px;
+}
+
+.lookup-card .compact-grid > .button:hover {
+  transform: none;
 }
 
 .lookup-card .manage-booking-lookup-grid {
@@ -2195,9 +2203,9 @@ img {
 .date-input-picker-button {
   position: absolute;
   top: 50%;
-  right: 10px;
-  width: 36px;
-  height: 36px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: none;
@@ -3281,6 +3289,7 @@ img {
 
 .support-faq-toggle {
   width: 100%;
+  min-height: 44px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 28px;
   gap: 16px;
@@ -4060,12 +4069,13 @@ img {
 
 .search-toolbar-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(320px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 18px;
-  align-items: start;
+  align-items: center;
 }
 
 .search-toolbar-main-fields {
+  grid-column: 1 / -1;
   display: grid;
   gap: 16px;
 }
@@ -4085,7 +4095,7 @@ img {
 }
 
 .search-toolbar-detail-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .search-toolbar-support-grid {
@@ -4113,20 +4123,13 @@ img {
 }
 
 .search-toolbar-presets-strip {
-  display: flex;
-  flex-direction: column;
+  container-type: inline-size;
+  display: grid;
   gap: 8px;
   padding: 10px 14px;
   border-radius: 16px;
   background: rgba(18, 61, 105, 0.04);
   border: 1px solid rgba(18, 61, 105, 0.06);
-}
-
-.search-preset-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .search-preset-label {
@@ -4137,14 +4140,28 @@ img {
 }
 
 .search-preset-chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 
+@container (max-width: 640px) {
+  .search-preset-chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 320px) {
+  .search-preset-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .search-preset-chips .filter-chip-button {
-  padding: 4px 12px;
-  min-height: 32px;
+  padding: 4px 8px;
+  min-height: 44px;
+  justify-content: center;
+  white-space: nowrap;
   font-size: 0.78rem;
   border-radius: 999px;
 }
@@ -4255,15 +4272,8 @@ img {
   align-self: center;
 }
 
-.search-toolbar-action-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-top: 4px;
-}
-
 .search-toolbar-submit {
-  min-height: 48px;
+  min-height: 52px;
   min-width: 200px;
 }
 
@@ -4277,9 +4287,15 @@ img {
 
 .filter-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.filter-head .text-button {
+  flex-shrink: 0;
+  min-height: 44px;
+  white-space: nowrap;
 }
 
 .filter-head p {
@@ -4290,16 +4306,12 @@ img {
 @media (max-width: 640px) {
   .filter-head {
     flex-direction: column;
+    align-items: flex-start;
     gap: 8px;
   }
 
   .filter-head > div {
     min-width: 0;
-  }
-
-  .filter-head .text-button {
-    align-self: flex-start;
-    white-space: nowrap;
   }
 }
 
@@ -5201,13 +5213,10 @@ thead th {
 @media (max-width: 880px) {
   .auth-tab-link,
   .toggle,
-  .date-input-picker-button,
-  .filter-head .text-button,
   .text-button,
   .filter-chip-button,
   .account-overview-actions .button,
   .account-section-actions .button,
-  .support-faq-toggle,
   .home-hero-manage-link,
   .auth-inline-link {
     min-height: 44px;
@@ -5220,16 +5229,6 @@ thead th {
 
   .date-input-shell input[type="text"] {
     padding-right: 60px;
-  }
-
-  .date-input-picker-button {
-    right: 6px;
-    width: 44px;
-    height: 44px;
-  }
-
-  .search-preset-chips .filter-chip-button {
-    min-height: 44px;
   }
 
   .support-faq-toggle {
@@ -5892,12 +5891,6 @@ thead th {
 
   .search-toolbar-passenger-panel {
     padding: 14px;
-  }
-
-  .search-toolbar-action-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
   }
 
   .search-toolbar-submit {
