@@ -54,12 +54,30 @@ test("HoloCraft có lối tắt phù hợp trên header desktop và menu di đ�
   const accessibleName = "Mở HoloCraft 3D trong tab mới";
 
   if (viewportWidth > 1200) {
-    const link = page.locator(".desktop-main-nav").getByRole("link", { name: accessibleName });
+    const nav = page.locator(".desktop-main-nav");
+    const more = nav.getByRole("button", { name: "Tiện ích" });
+    await expect(nav.getByRole("link")).toHaveCount(3);
+    await more.press("Enter");
+    const link = nav.getByRole("link", { name: accessibleName });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", "https://holo-craft.bincrydev.id.vn/");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", /noopener/);
     await expect(link).toHaveCSS("display", /flex/);
+    await page.keyboard.press("Tab");
+    await expect(nav.getByRole("link", { name: "Cẩm nang" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await expect(link).toBeHidden();
+    await more.click();
+    await page.locator("h1").click();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await more.click();
+    await nav.getByRole("link", { name: "Hỗ trợ" }).click();
+    await expect(page).toHaveURL(/\/support$/);
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await page.locator(".site-header .brand").click();
+    await expect(page).toHaveURL("/");
 
     for (const width of [881, 900, 1024, 1101, 1160, 1161, 1180, 1200]) {
       await page.setViewportSize({ width, height: 900 });
@@ -105,21 +123,16 @@ test("HoloCraft có lối tắt phù hợp trên header desktop và menu di đ�
   expect(await link.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 });
 
-test("nút CI/CD Demo chỉ điều hướng tới phần minh họa tĩnh", async ({ page }) => {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  const demoLink = page.getByRole("link", { name: "CI/CD Demo", exact: true });
-  await expect(demoLink).toHaveAttribute("href", "#ci-cd-demo");
-  const buttonBounds = await demoLink.boundingBox();
-  expect(buttonBounds?.width).toBeGreaterThanOrEqual(140);
-  expect(buttonBounds?.height).toBeGreaterThanOrEqual(48);
-  await expect(demoLink).toHaveCSS("background-color", "rgb(23, 106, 58)");
-
-  await demoLink.click();
-  await expect(page).toHaveURL(/#ci-cd-demo$/);
-  await expect(page.getByRole("heading", { level: 2, name: "CI/CD Demo" })).toBeVisible();
-  await expect(page.getByRole("list", { name: "Các bước CI/CD của dự án" }).getByRole("listitem")).toHaveCount(3);
-  await expect(page.getByText(/không gọi API nghiệp vụ/)).toBeVisible();
+test("trang chủ giữ lối quản lý đặt chỗ và chỉ có một lối tìm chuyến trong menu", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".home-hero-manage-link")).toHaveAttribute("href", "/manage-booking");
+  await expect(page.getByText("CI/CD Demo", { exact: true })).toHaveCount(0);
+  const header = page.locator(".site-header");
+  if (await header.locator(".mobile-menu-button").isVisible()) {
+    await header.locator(".mobile-menu-button").click();
+  }
+  await expect(header.getByRole("link", { name: "Tìm chuyến bay" })).toHaveAttribute("href", "/search");
+  await expect(header.locator('a[href="/search"]:visible')).toHaveCount(1);
 });
 
 test("bố cục vẫn dùng được ở màn hình 320px và mobile landscape", async ({ page }, testInfo) => {
@@ -329,12 +342,12 @@ test("menu hồ sơ nhân viên không tự đóng khi cuộn drawer mobile và 
     return {
       scrollTop: element.scrollTop,
       surface: element.getBoundingClientRect().toJSON(),
-      bookingButton: element.querySelector<HTMLElement>(".mobile-drawer-actions > .button-primary")!.getBoundingClientRect().toJSON()
+      logoutButton: element.querySelector<HTMLElement>(".account-menu-logout")!.getBoundingClientRect().toJSON()
     };
   });
   expect(scrollPosition.scrollTop).toBeGreaterThan(0);
-  expect(scrollPosition.bookingButton.top).toBeGreaterThanOrEqual(scrollPosition.surface.top - 1);
-  expect(scrollPosition.bookingButton.bottom).toBeLessThanOrEqual(scrollPosition.surface.bottom + 1);
+  expect(scrollPosition.logoutButton.top).toBeGreaterThanOrEqual(scrollPosition.surface.top - 1);
+  expect(scrollPosition.logoutButton.bottom).toBeLessThanOrEqual(scrollPosition.surface.bottom + 1);
   await expect(accountMenu).toBeVisible();
 });
 
