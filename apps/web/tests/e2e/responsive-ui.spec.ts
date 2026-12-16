@@ -413,7 +413,10 @@ test("doanh thu tải mới đúng kỳ, không lỗi khởi tạo hoặc lộ l
   test.skip(testInfo.project.name.includes("tablet"));
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await seedAuthSession(page, { roles: ["operations_staff"], permissions: ["backoffice.operations"] });
+  await seedAuthSession(page, {
+    roles: ["operations_staff"], permissions: ["backoffice.operations"], mockMyNotifications: true
+  });
+  await page.route("**/api/notifications/stream", (route) => route.fulfill(jsonResponse({}, 403)));
   await page.route("**/api/backoffice/operations/revenue**", (route) => route.fulfill(jsonResponse({
     granularity: "day", periodLabel: "Kỳ kiểm thử", generatedAt: "2026-12-16T12:00:00Z",
     totalRevenue: 0, paidAmount: 0, refundedAmount: 0, soldTicketCount: 0, refundedTicketCount: 0, buckets: []

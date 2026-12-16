@@ -25,8 +25,19 @@
 }
 
 /* Mở rộng bề ngang tối đa cho container header để đủ không gian cho toàn bộ mục điều hướng */
-.site-header > .container {
-  max-width: min(1360px, calc(100vw - 32px));
+@media (min-width: 1201px) {
+  .site-header > .container {
+    width: min(1360px, calc(100% - 32px));
+  }
+
+  .nav-row-compact .nav-brand-stack {
+    flex: 0 1 175px;
+    min-width: 132px;
+  }
+
+  .nav-row-compact .desktop-main-nav {
+    flex-shrink: 0;
+  }
 }
 
 /* Bố cục thanh điều hướng dạng flex linh hoạt chống tràn và đè chữ */
@@ -413,12 +424,8 @@
     gap: 10px;
   }
 
-  .nav-brand-stack {
-    width: 175px;
-  }
-
   .desktop-main-nav .nav-link {
-    padding: 5px 8px;
+    padding: 5px;
     font-size: 0.78rem;
   }
 
