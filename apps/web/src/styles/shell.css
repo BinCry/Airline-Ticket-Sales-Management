@@ -25,8 +25,19 @@
 }
 
 /* Mở rộng bề ngang tối đa cho container header để đủ không gian cho toàn bộ mục điều hướng */
-.site-header > .container {
-  max-width: min(1360px, calc(100vw - 32px));
+@media (min-width: 1201px) {
+  .site-header > .container {
+    width: min(1360px, calc(100% - 32px));
+  }
+
+  .nav-row-compact .nav-brand-stack {
+    flex: 0 1 175px;
+    min-width: 132px;
+  }
+
+  .nav-row-compact .desktop-main-nav {
+    flex-shrink: 0;
+  }
 }
 
 /* Bố cục thanh điều hướng dạng flex linh hoạt chống tràn và đè chữ */
@@ -58,44 +69,70 @@
   order: 0;
 }
 
-/* Khối điều hướng chính dạng capsule tự co giãn và ôm trọn các liên kết */
+/* Giữ các thao tác chuyến bay trên một hàng, cho phép bảng tiện ích mở xuống dưới. */
 .desktop-main-nav {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 1 auto;
-  gap: 1px;
+  gap: 6px;
   margin: 0;
-  padding: 4px 6px;
-  border: 1px solid rgba(18, 61, 105, 0.12);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 4px 14px rgba(18, 61, 105, 0.05);
-  max-width: 100%;
-  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
 }
 
 .desktop-main-nav .nav-link {
-  padding: 5px 8px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-
-.desktop-main-nav .nav-link-holocraft {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  border: 1px solid rgba(202, 164, 95, 0.38);
-  background: linear-gradient(135deg, rgba(202, 164, 95, 0.12), rgba(18, 61, 105, 0.04));
-  color: var(--brand-primary);
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 0.9rem;
+  font-weight: 650;
 }
 
-.desktop-main-nav .nav-link-holocraft:hover,
-.desktop-main-nav .nav-link-holocraft:focus-visible {
-  border-color: rgba(202, 164, 95, 0.68);
-  background: var(--brand-primary-soft);
+.nav-more {
+  position: relative;
+}
+
+.nav-more button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.nav-more button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.nav-more-links {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 212px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #fff;
+  box-shadow: var(--shadow-soft);
+}
+
+.nav-more-links a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.nav-more-links a:hover,
+.nav-more-links a:focus-visible,
+.nav-more-links a[aria-current] {
   color: var(--brand-primary);
+  background: var(--brand-primary-soft);
 }
 
 .holocraft-link-copy {
@@ -118,6 +155,7 @@
 }
 
 .nav-link-holocraft .holocraft-link-external {
+  margin-left: auto;
   width: 12px;
   height: 12px;
   opacity: 0.72;
@@ -140,27 +178,6 @@
   justify-content: flex-end;
   flex-shrink: 0;
   gap: 6px;
-}
-
-.nav-language-control {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  margin: 0;
-  padding: 0 8px;
-  border: 1px solid rgba(18, 61, 105, 0.1);
-  border-radius: 999px;
-  background: var(--brand-primary-soft);
-  color: var(--brand-primary);
-  font-size: 0.74rem;
-  font-weight: 800;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.nav-language-short {
-  display: none;
 }
 
 .nav-row-compact .nav-action-button,
@@ -309,10 +326,6 @@
   white-space: nowrap;
 }
 
-.mobile-drawer-actions > .button-primary {
-  grid-column: 1 / -1;
-}
-
 .mobile-drawer-account {
   grid-column: 1 / -1;
 }
@@ -326,6 +339,7 @@
 
 .mobile-drawer-account .account-menu-trigger {
   display: flex;
+  touch-action: manipulation;
   min-height: 44px;
   padding-inline: 10px;
   box-sizing: border-box;
@@ -365,7 +379,7 @@
 
 .mobile-drawer-account .account-menu-group a,
 .mobile-drawer-account .account-menu-logout {
-  min-height: 40px;
+  min-height: 44px;
   padding-inline: 8px;
   font-size: 0.84rem;
 }
@@ -403,89 +417,9 @@
   bottom: max(20px, env(safe-area-inset-bottom));
 }
 
-/* Tối ưu hiển thị thanh điều hướng trên màn hình laptop vừa và nhỏ (1101px - 1400px) */
-@media (max-width: 1400px) and (min-width: 1101px) {
-  .nav-row.nav-row-compact {
-    gap: 10px;
-  }
-
-  .nav-brand-stack {
-    width: 175px;
-  }
-
+@media (min-width: 1201px) and (max-width: 1400px) {
   .desktop-main-nav .nav-link {
-    padding: 5px 8px;
-    font-size: 0.78rem;
-  }
-
-  .nav-row-compact > .nav-row-actions {
-    gap: 6px;
-  }
-
-  .nav-row-compact .nav-action-button {
     padding-inline: 10px;
-    font-size: 0.82rem;
-  }
-
-  .nav-language-control {
-    padding: 0 8px;
-    font-size: 0.74rem;
-  }
-}
-
-/* Tối ưu hiển thị thanh điều hướng trên laptop nhỏ / tablet ngang (881px - 1100px) */
-@media (max-width: 1100px) and (min-width: 881px) {
-  .nav-row.nav-row-compact {
-    gap: 8px;
-  }
-
-  .nav-brand-stack {
-    width: 160px;
-  }
-
-  .desktop-main-nav .nav-link {
-    padding: 4px 6px;
-    font-size: 0.75rem;
-  }
-
-  .nav-row-compact .nav-row-actions > .button-secondary[href="/register"] {
-    display: none;
-  }
-
-  .nav-row-compact .nav-action-button {
-    padding-inline: 9px;
-    font-size: 0.8rem;
-  }
-
-  .nav-language-full {
-    display: none;
-  }
-
-  .nav-language-short {
-    display: inline;
-  }
-
-  .nav-language-control {
-    min-height: 34px;
-    padding: 0 7px;
-    font-size: 0.72rem;
-  }
-}
-
-@media (max-width: 1400px) and (min-width: 881px) {
-  .desktop-main-nav .nav-link-holocraft {
-    gap: 4px;
-    min-width: 42px;
-    padding-inline: 8px;
-  }
-
-  .desktop-main-nav .nav-link-holocraft .holocraft-link-name,
-  .desktop-main-nav .nav-link-holocraft .holocraft-link-external {
-    display: none;
-  }
-
-  .desktop-main-nav .nav-link-holocraft .holocraft-link-copy {
-    gap: 0;
   }
 }
 
@@ -520,21 +454,6 @@
     display: inline-flex;
     min-height: 44px;
     padding-inline: 12px;
-  }
-
-  .nav-language-control {
-    min-width: 44px;
-    min-height: 44px;
-    padding-inline: 8px;
-    font-size: 0.72rem;
-  }
-
-  .nav-language-full {
-    display: none;
-  }
-
-  .nav-language-short {
-    display: inline;
   }
 }
 
@@ -575,24 +494,6 @@
 
   .mobile-menu-button {
     display: inline-flex;
-  }
-
-  .nav-language-control {
-    min-width: 44px;
-    min-height: 44px;
-    padding-inline: 8px;
-    font-size: 0.72rem;
-  }
-
-  .nav-language-full {
-    display: none;
-  }
-
-  .nav-language-short {
-    display: inline;
-  }
-
-  .mobile-menu-button {
     min-height: 44px;
     padding-inline: 12px;
   }

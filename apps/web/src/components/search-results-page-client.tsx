@@ -559,7 +559,6 @@ export function SearchResultsPageClient({
       ? null
       : outboundFlightsRaw.find((flight) => flight.flightId === selectedOutboundFlightId) ?? null;
   const thongBaoDieuHuong = hienThiThongBaoDieuHuong(notice);
-  const passengerSummary = `${adultCount} người lớn, ${childCount} trẻ em, ${infantCount} em bé`;
   const sanBayDiPhoBien = sanBayPhoBien.slice(0, 6);
   const sanBayDenPhoBien = sanBayPhoBien.filter((sanBay) => sanBay.code !== from).slice(0, 6);
 
@@ -777,9 +776,6 @@ export function SearchResultsPageClient({
           </div>
 
           <div className="search-toolbar-action-row">
-            <div className="search-toolbar-action-copy">
-              <strong>{passengerSummary}</strong>
-            </div>
             <button
               className="button button-primary search-toolbar-submit"
               type="submit"
@@ -790,7 +786,6 @@ export function SearchResultsPageClient({
           </div>
         </form>
 
-        <div className="section-gap" />
         <div className="search-layout">
           <section className="surface-card filter-card">
             <div className="filter-head">

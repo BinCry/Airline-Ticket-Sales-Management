@@ -4021,6 +4021,10 @@ img {
   align-items: stretch;
 }
 
+.search-toolbar-card + .search-layout {
+  margin-top: 20px;
+}
+
 .search-toolbar-card {
   display: grid;
   gap: 22px;
@@ -4222,8 +4226,8 @@ img {
 }
 
 .passenger-stepper-button {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(18, 61, 105, 0.12);
   border-radius: 10px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(238, 244, 251, 0.96));
@@ -4254,19 +4258,8 @@ img {
 .search-toolbar-action-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: flex-end;
   padding-top: 4px;
-}
-
-.search-toolbar-action-copy {
-  display: grid;
-  gap: 4px;
-}
-
-.search-toolbar-action-copy strong {
-  color: var(--primary);
-  font-size: 0.94rem;
 }
 
 .search-toolbar-submit {
@@ -5677,7 +5670,8 @@ thead th {
   }
 }
 
-@media (max-width: 880px) {
+/* Chỉ thả nổi khi lề bên ngoài khung nội dung 1240px đủ rộng cho nút. */
+@media (max-width: 1536px) {
   .chatbot-root {
     position: static;
     width: var(--container);
@@ -5692,7 +5686,7 @@ thead th {
   }
 
   .chatbot-root .chatbot-panel {
-    width: 100%;
+    width: min(404px, 100%);
     height: min(632px, calc(100dvh - 136px));
     max-height: calc(100dvh - 136px);
     margin-right: 0;
@@ -6319,7 +6313,7 @@ thead th {
 }
 
 .revenue-segmented-control button {
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 16px;
   border: 0;
   border-radius: 999px;

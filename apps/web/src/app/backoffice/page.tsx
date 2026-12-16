@@ -15,8 +15,6 @@ import {
 } from "@/lib/access-control";
 import { backofficeModules } from "@/lib/backoffice-content";
 
-const hiddenModuleKeys = new Set<BackofficeModuleKey>(["cms"]);
-
 const releaseNotes = [
   { title: "Đúng quyền", description: "Chỉ mở công cụ bạn được cấp." },
   { title: "An toàn", description: "Kiểm tra quyền trước mỗi thao tác." },
@@ -47,9 +45,7 @@ export default function BackofficePage() {
       return [];
     }
 
-    return backofficeModules.filter((module) => {
-      return allowedModules.includes(module.key) && !hiddenModuleKeys.has(module.key);
-    });
+    return backofficeModules.filter((module) => allowedModules.includes(module.key));
   }, [allowedModules]);
 
   return (

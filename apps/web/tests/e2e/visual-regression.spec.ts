@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("header giữ đúng nhịp, đường viền và không chồng cụm tác vụ", async ({ page }, testInfo) => {
-  // Kiểm tra trên nhiều trang khác nhau bao gồm cả trang có nút Đặt vé
+  // Đối chiếu thanh điều hướng trên trang chủ, quản lý đặt chỗ và đăng nhập.
   const testPaths = ["/", "/manage-booking", "/login"];
 
   for (const path of testPaths) {

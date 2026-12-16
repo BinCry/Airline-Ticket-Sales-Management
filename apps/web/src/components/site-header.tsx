@@ -82,6 +82,8 @@ function resolveAvatarUrl(avatarUrl: string | null | undefined) {
 export function SiteHeader() {
   const pathname = usePathname();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
   const [isAccountPanelOpen, setIsAccountPanelOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
@@ -96,6 +98,50 @@ export function SiteHeader() {
     return ()=>window.removeEventListener(FLIGHT_NOTIFICATION_EVENT,sync);
   },[authSession?.accessToken]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileAccountRef = useRef<HTMLDivElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const trigger = mobileTriggerRef.current;
+    if (!isMobileOpen || !trigger) return;
+
+    // Sau khi cuộn quán tính, trình duyệt có thể bỏ qua click của lần chạm đầu.
+    // Chỉ chuyển một lần chạm tại chỗ thành click, giữ nguyên thao tác vuốt và bàn phím.
+    let start: Touch | undefined;
+    function begin(event: TouchEvent) {
+      start = event.touches.length === 1 ? event.touches[0] : undefined;
+    }
+    function cancel() {
+      start = undefined;
+    }
+    function finish(event: TouchEvent) {
+      const origin = start;
+      cancel();
+      const end = event.changedTouches[0];
+      if (!origin || !end || origin.identifier !== end.identifier || !event.cancelable) return;
+      if (Math.hypot(end.clientX - origin.clientX, end.clientY - origin.clientY) > 10) return;
+      event.preventDefault();
+      trigger?.click();
+    }
+
+    trigger.addEventListener("touchstart", begin, { passive: true });
+    trigger.addEventListener("touchcancel", cancel);
+    trigger.addEventListener("touchend", finish, { passive: false });
+    return () => {
+      trigger.removeEventListener("touchstart", begin);
+      trigger.removeEventListener("touchcancel", cancel);
+      trigger.removeEventListener("touchend", finish);
+    };
+  }, [isMobileOpen, authSession]);
+
+  useEffect(() => {
+    if (!isMobileOpen || !isAccountPanelOpen) return;
+
+    const frame = requestAnimationFrame(() => {
+      mobileAccountRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isMobileOpen, isAccountPanelOpen]);
 
   function closeMobileMenu() {
     setIsMobileOpen(false);
@@ -105,16 +151,21 @@ export function SiteHeader() {
   useEffect(() => {
     setIsMobileOpen(false);
     setIsAccountPanelOpen(false);
+    setIsMoreOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!isMobileOpen && !isAccountPanelOpen) {
+    if (!isMobileOpen && !isAccountPanelOpen && !isMoreOpen) {
       return;
     }
 
     function handleDocumentPointerDown(event: PointerEvent) {
       if (!(event.target instanceof Element)) {
         return;
+      }
+
+      if (isMoreOpen && !event.target.closest(".nav-more")) {
+        setIsMoreOpen(false);
       }
 
       if (
@@ -141,7 +192,12 @@ export function SiteHeader() {
         return;
       }
 
-      closeMobileMenu();
+      if (isMoreOpen) {
+        setIsMoreOpen(false);
+        moreButtonRef.current?.focus();
+      } else {
+        closeMobileMenu();
+      }
     }
 
     document.addEventListener("pointerdown", handleDocumentPointerDown);
@@ -151,7 +207,7 @@ export function SiteHeader() {
       document.removeEventListener("pointerdown", handleDocumentPointerDown);
       document.removeEventListener("keydown", handleDocumentKeyDown);
     };
-  }, [isAccountPanelOpen, isMobileOpen]);
+  }, [isAccountPanelOpen, isMobileOpen, isMoreOpen]);
 
   useEffect(() => {
     function syncAuthSession() {
@@ -201,11 +257,11 @@ export function SiteHeader() {
   const navigationLinks = buildMainNavigation(permissions).filter(
     (link) => !(canOpenBackoffice && link.href === "/backoffice")
   );
-  const isBookingJourney =
-    pathname === "/" ||
-    pathname === "/search" ||
-    pathname === "/booking" ||
-    pathname.startsWith("/booking/");
+  const primaryLinks = navigationLinks.filter(({ href }) =>
+    ["/search", "/manage-booking", "/check-in"].includes(href)
+  );
+  const moreLinks = navigationLinks.filter((link) => link.href !== "/" && !primaryLinks.includes(link));
+  const isMoreActive = moreLinks.some((link) => isMainNavigationLinkActive(pathname, link));
   const headerClassName = isStaffRole ? "site-header site-header-staff" : "site-header";
 
   async function handleAccountLogout() {
@@ -238,6 +294,7 @@ export function SiteHeader() {
         <button
           type="button"
           className="button button-secondary nav-account-button account-menu-trigger"
+          ref={placement === "mobile" ? mobileTriggerRef : undefined}
           onClick={() => setIsAccountPanelOpen((value) => !value)}
           aria-expanded={isAccountPanelOpen}
           aria-controls={panelId}
@@ -343,7 +400,13 @@ export function SiteHeader() {
     <header className={headerClassName}>
       <div className="container nav-row nav-row-compact">
         <div className="nav-brand-stack">
-          <Link href="/" className="brand" aria-label="Vietnam Airlines - Trang chủ">
+          <Link
+            href="/"
+            prefetch={false}
+            className="brand"
+            aria-label="Vietnam Airlines - Trang chủ"
+            aria-current={pathname === "/" ? "page" : undefined}
+          >
             <span className="brand-logo">
               <Image
                 src="/images/logo-vietnamairlines.jpg"
@@ -359,7 +422,7 @@ export function SiteHeader() {
         </div>
 
         <nav className="main-nav desktop-main-nav" aria-label="Điều hướng chính">
-          {navigationLinks.map((link) => {
+          {primaryLinks.map((link) => {
             const isActive = isMainNavigationLinkActive(pathname, link);
             return (
               <Link
@@ -372,14 +435,47 @@ export function SiteHeader() {
               </Link>
             );
           })}
-          <HoloCraftLink className="nav-link nav-link-holocraft" />
+          <div
+            className="nav-more"
+            onBlur={(event) => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                setIsMoreOpen(false);
+              }
+            }}
+          >
+            <button
+              ref={moreButtonRef}
+              type="button"
+              className={isMoreActive || isMoreOpen ? "nav-link active" : "nav-link"}
+              aria-expanded={isMoreOpen}
+              aria-controls="nav-more-links"
+              onClick={() => {
+                setIsAccountPanelOpen(false);
+                setIsMoreOpen((open) => !open);
+              }}
+            >
+              Tiện ích
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <div id="nav-more-links" className="nav-more-links" hidden={!isMoreOpen}>
+              {moreLinks.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={isMainNavigationLinkActive(pathname, link) ? "page" : undefined}
+                  onClick={() => setIsMoreOpen(false)}
+                >
+                  {link.label}
+                </Link>
+              ))}
+              <HoloCraftLink className="nav-link-holocraft" onClick={() => setIsMoreOpen(false)} />
+            </div>
+          </div>
         </nav>
 
         <div className="nav-row-actions">
-          <span className="nav-language-control" aria-label="Ngôn ngữ hiện tại: Tiếng Việt">
-            <span className="nav-language-full">Tiếng Việt</span>
-            <span className="nav-language-short" aria-hidden="true">VI</span>
-          </span>
           {accountButtonLabel && !isStaffRole ? <Link href="/account#thong-bao" className="button button-secondary nav-action-button" aria-label={`Thông báo, ${unreadCount} chưa đọc`}>
             🔔 {unreadCount > 0 ? unreadCount : ""}
           </Link> : null}
@@ -408,14 +504,6 @@ export function SiteHeader() {
               className="button button-secondary nav-action-button"
             >
               Backoffice
-            </Link>
-          ) : null}
-          {!isBookingJourney ? (
-            <Link
-              href="/search"
-              className="button button-primary nav-action-button"
-            >
-              Đặt vé
             </Link>
           ) : null}
           <button
@@ -470,6 +558,7 @@ export function SiteHeader() {
                   href={link.href}
                   className={isActive ? "mobile-drawer-link active" : "mobile-drawer-link"}
                   aria-current={isActive ? "page" : undefined}
+                  onClick={closeMobileMenu}
                 >
                   {link.label}
                 </Link>
@@ -488,14 +577,13 @@ export function SiteHeader() {
 
           <div className="mobile-drawer-actions">
             {accountButtonLabel ? (
-              <div className="mobile-drawer-account">{renderAccountPanel("mobile")}</div>
+              <div ref={mobileAccountRef} className="mobile-drawer-account">{renderAccountPanel("mobile")}</div>
             ) : (
               <>
                 <Link href="/login" className="button button-secondary">Đăng nhập</Link>
                 <Link href="/register" className="button button-secondary">Tạo tài khoản</Link>
               </>
             )}
-            <Link href="/search" className="button button-primary">Đặt vé</Link>
           </div>
         </div>
       </Drawer>

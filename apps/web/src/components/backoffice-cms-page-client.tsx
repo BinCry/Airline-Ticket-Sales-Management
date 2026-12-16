@@ -671,7 +671,7 @@ export function BackofficeCmsPageClient() {
             title="Các nhóm liên kết cuối trang"
             description="Mọi liên kết dưới đây đang trỏ đúng vào các màn hoặc anchor sử dụng được."
           />
-          <div className="card-grid card-grid-3">
+          <div className="card-grid cms-footer-preview">
             {footerSections.map((section) => (
               <article key={section.title} className="surface-card admin-nested-card">
                 <h3>{section.title}</h3>
