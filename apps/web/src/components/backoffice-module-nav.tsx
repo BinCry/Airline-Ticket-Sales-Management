@@ -14,8 +14,6 @@ import {
 } from "@/lib/access-control";
 import { backofficeModules } from "@/lib/backoffice-content";
 
-const hiddenModuleKeys = new Set<BackofficeModuleKey>(["cms"]);
-
 export function BackofficeModuleNav() {
   const pathname = usePathname();
   const [allowedModules, setAllowedModules] = useState<BackofficeModuleKey[] | null>(null);
@@ -40,10 +38,7 @@ export function BackofficeModuleNav() {
     () =>
       allowedModules === null
         ? []
-        :
-      backofficeModules.filter(
-        (module) => allowedModules.includes(module.key) && !hiddenModuleKeys.has(module.key)
-      ),
+        : backofficeModules.filter((module) => allowedModules.includes(module.key)),
     [allowedModules]
   );
 

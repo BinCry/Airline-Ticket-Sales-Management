@@ -85,6 +85,9 @@
 }
 
 .desktop-main-nav .nav-link-holocraft {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
   gap: 6px;
   border: 1px solid rgba(202, 164, 95, 0.38);
   background: linear-gradient(135deg, rgba(202, 164, 95, 0.12), rgba(18, 61, 105, 0.04));
@@ -326,6 +329,7 @@
 
 .mobile-drawer-account .account-menu-trigger {
   display: flex;
+  touch-action: manipulation;
   min-height: 44px;
   padding-inline: 10px;
   box-sizing: border-box;
@@ -365,7 +369,7 @@
 
 .mobile-drawer-account .account-menu-group a,
 .mobile-drawer-account .account-menu-logout {
-  min-height: 40px;
+  min-height: 44px;
   padding-inline: 8px;
   font-size: 0.84rem;
 }

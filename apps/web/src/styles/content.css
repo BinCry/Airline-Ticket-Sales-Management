@@ -390,6 +390,31 @@
   align-items: start;
 }
 
+.cms-footer-preview,
+.field-grid.voucher-edit-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  overflow-wrap: anywhere;
+}
+
+.voucher-edit-grid > .field,
+.voucher-edit-grid .date-input-shell {
+  min-width: 0;
+}
+
+.voucher-edit-grid > .field:last-child {
+  grid-column: 1 / -1;
+}
+
+.voucher-edit-grid .date-input-shell input[type="text"] {
+  padding-inline: 10px 48px;
+}
+
+.voucher-edit-grid .date-input-picker-button {
+  right: 2px;
+  width: 44px;
+  height: 44px;
+}
+
 .operations-create-flight-grid > .field {
   min-width: 0;
   align-content: start;

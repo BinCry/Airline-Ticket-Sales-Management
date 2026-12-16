@@ -1,5 +1,21 @@
 .auditTrail {
+  min-width: 0;
+  overflow-wrap: anywhere;
   scroll-margin-top: calc(var(--site-header-height, 76px) + var(--backoffice-module-nav-offset, 72px) + 16px);
+}
+
+.auditTrail > :global(.stack-list) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.auditTrail :global(.result-top) {
+  flex-wrap: wrap;
+}
+
+.auditTrail :global(.result-top) > * {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
 }
 
 @media (max-width: 820px) {

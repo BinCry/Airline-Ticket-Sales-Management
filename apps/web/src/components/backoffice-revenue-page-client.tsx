@@ -46,7 +46,7 @@ function buildLinePath(points: Array<{ x: number; y: number }>) {
 function createFallbackDashboard(granularity: BackofficeRevenueGranularity): BackofficeRevenueDashboard {
   return {
     buckets: [],
-    generatedAt: new Date().toISOString(),
+    generatedAt: "",
     granularity,
     paidAmount: 0,
     periodLabel: granularity === "day" ? "Khoảng ngày hiện tại" : "Năm hiện tại",
@@ -60,7 +60,7 @@ function createFallbackDashboard(granularity: BackofficeRevenueGranularity): Bac
 export function BackofficeRevenuePageClient() {
   const [state, setState] = useState<RevenueState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>();
   const [granularity, setGranularity] = useState<BackofficeRevenueGranularity>("day");
   const [selectedFromDate, setSelectedFromDate] = useState(() => getCurrentMonthRange().fromDate);
   const [selectedToDate, setSelectedToDate] = useState(() => getCurrentMonthRange().toDate);
@@ -200,6 +200,14 @@ export function BackofficeRevenuePageClient() {
     setReloadKey((currentReloadKey) => currentReloadKey + 1);
   }
 
+  if (!accessToken) {
+    return (
+      <p className="container" role="status">
+        {accessToken === undefined ? "Đang tải báo cáo doanh thu…" : "Vui lòng đăng nhập lại để xem báo cáo."}
+      </p>
+    );
+  }
+
   const revenueSummaryLabel = granularity === "day"
     ? "Tổng doanh thu trong khoảng ngày"
     : "Tổng doanh thu năm này";
@@ -218,7 +226,7 @@ export function BackofficeRevenuePageClient() {
           <div>
             <span className="section-eyebrow">Kỳ thống kê</span>
             <strong>{dashboard.periodLabel}</strong>
-            <small>Cập nhật: {formatDateTime(dashboard.generatedAt)}</small>
+            {dashboard.generatedAt && <small>Cập nhật: {formatDateTime(dashboard.generatedAt)}</small>}
           </div>
 
           <div className="revenue-segmented-control" aria-label="Chọn cách nhóm doanh thu">

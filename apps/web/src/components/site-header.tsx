@@ -96,6 +96,50 @@ export function SiteHeader() {
     return ()=>window.removeEventListener(FLIGHT_NOTIFICATION_EVENT,sync);
   },[authSession?.accessToken]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileAccountRef = useRef<HTMLDivElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const trigger = mobileTriggerRef.current;
+    if (!isMobileOpen || !trigger) return;
+
+    // Sau khi cuộn quán tính, trình duyệt có thể bỏ qua click của lần chạm đầu.
+    // Chỉ chuyển một lần chạm tại chỗ thành click, giữ nguyên thao tác vuốt và bàn phím.
+    let start: Touch | undefined;
+    function begin(event: TouchEvent) {
+      start = event.touches.length === 1 ? event.touches[0] : undefined;
+    }
+    function cancel() {
+      start = undefined;
+    }
+    function finish(event: TouchEvent) {
+      const origin = start;
+      cancel();
+      const end = event.changedTouches[0];
+      if (!origin || !end || origin.identifier !== end.identifier || !event.cancelable) return;
+      if (Math.hypot(end.clientX - origin.clientX, end.clientY - origin.clientY) > 10) return;
+      event.preventDefault();
+      trigger?.click();
+    }
+
+    trigger.addEventListener("touchstart", begin, { passive: true });
+    trigger.addEventListener("touchcancel", cancel);
+    trigger.addEventListener("touchend", finish, { passive: false });
+    return () => {
+      trigger.removeEventListener("touchstart", begin);
+      trigger.removeEventListener("touchcancel", cancel);
+      trigger.removeEventListener("touchend", finish);
+    };
+  }, [isMobileOpen, authSession]);
+
+  useEffect(() => {
+    if (!isMobileOpen || !isAccountPanelOpen) return;
+
+    const frame = requestAnimationFrame(() => {
+      mobileAccountRef.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isMobileOpen, isAccountPanelOpen]);
 
   function closeMobileMenu() {
     setIsMobileOpen(false);
@@ -238,6 +282,7 @@ export function SiteHeader() {
         <button
           type="button"
           className="button button-secondary nav-account-button account-menu-trigger"
+          ref={placement === "mobile" ? mobileTriggerRef : undefined}
           onClick={() => setIsAccountPanelOpen((value) => !value)}
           aria-expanded={isAccountPanelOpen}
           aria-controls={panelId}
@@ -488,7 +533,7 @@ export function SiteHeader() {
 
           <div className="mobile-drawer-actions">
             {accountButtonLabel ? (
-              <div className="mobile-drawer-account">{renderAccountPanel("mobile")}</div>
+              <div ref={mobileAccountRef} className="mobile-drawer-account">{renderAccountPanel("mobile")}</div>
             ) : (
               <>
                 <Link href="/login" className="button button-secondary">Đăng nhập</Link>

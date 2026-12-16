@@ -1560,7 +1560,7 @@ export function BackofficeOperationsPageClient() {
                         onChange={(value) => setConditionDrafts((current) => ({ ...current, [voucher.voucherId]: { value, changed: true } }))}
                         disabled={pendingVoucherAction !== null} readOnly={!isPolicyEditableVoucher} currency={draft?.currency ?? voucher.currency} />
                     )}
-                    <div className="field-grid compact-grid">
+                    <div className="field-grid voucher-edit-grid">
                       <label className="field result-grid-span-full">
                         <span>Tiêu đề</span>
                         <input

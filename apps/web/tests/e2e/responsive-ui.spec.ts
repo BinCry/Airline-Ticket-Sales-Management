@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { seedAuthSession } from "./e2e-helpers";
+import { jsonResponse, seedAuthSession } from "./e2e-helpers";
 
 const publicRoutes = [
   "/",
@@ -59,6 +59,7 @@ test("HoloCraft có lối tắt phù hợp trên header desktop và menu di đ�
     await expect(link).toHaveAttribute("href", "https://holo-craft.bincrydev.id.vn/");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", /noopener/);
+    await expect(link).toHaveCSS("display", /flex/);
 
     for (const width of [881, 900, 1024, 1101, 1160, 1161, 1180, 1200]) {
       await page.setViewportSize({ width, height: 900 });
@@ -296,12 +297,19 @@ test("menu hồ sơ nhân viên không tự đóng khi cuộn drawer mobile và 
   const drawer = page.getByRole("dialog", { name: "Điều hướng" });
   const surface = drawer.locator(".ui-overlay-surface");
   await expect(drawer).toBeVisible();
-  await drawer.getByRole("button", { name: "Vận hành" }).click();
+  const trigger = drawer.getByRole("button", { name: "Vận hành" });
+  await surface.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await trigger.tap();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
 
   const accountMenu = drawer.locator(".account-menu-panel");
   await expect(accountMenu).toBeVisible();
   await expect(accountMenu.getByRole("menuitem", { name: "Thông tin cá nhân" })).toBeVisible();
   await expect(accountMenu.getByRole("menuitem", { name: "Backoffice" })).toHaveCount(1);
+  await expect(accountMenu.getByRole("menuitem", { name: "Backoffice" })).toBeInViewport();
+  for (const action of await accountMenu.locator("a, button").all()) {
+    expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
   await expect(drawer.locator(".mobile-drawer-actions > .button", { hasText: "Backoffice" })).toHaveCount(0);
 
   const initialScroll = await surface.evaluate((element) => ({
@@ -328,4 +336,137 @@ test("menu hồ sơ nhân viên không tự đóng khi cuộn drawer mobile và 
   expect(scrollPosition.bookingButton.top).toBeGreaterThanOrEqual(scrollPosition.surface.top - 1);
   expect(scrollPosition.bookingButton.bottom).toBeLessThanOrEqual(scrollPosition.surface.bottom + 1);
   await expect(accountMenu).toBeVisible();
+});
+
+test("vuốt nhanh trong menu ngang rồi chạm Vận hành một lần", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-mobile");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await seedAuthSession(page, {
+    roles: ["operations_staff"], permissions: ["backoffice.operations"], mockMyNotifications: true
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Mở menu điều hướng" }).tap();
+  const trigger = page.getByRole("dialog").getByRole("button", { name: "Vận hành" });
+  await expect(trigger).toBeVisible();
+  const touch = await page.context().newCDPSession(page);
+  const swipe = async (x: number, y: number, step: number) => {
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 7; i++) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + i * step }] });
+    }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  await swipe(677, 360, -44);
+  await expect(trigger).toBeInViewport({ ratio: 1 });
+  const bounds = (await trigger.boundingBox())!;
+  await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await trigger.tap();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  const closed = (await trigger.boundingBox())!;
+  await swipe(closed.x + 40, closed.y + 12, -12);
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+
+test("trợ lý không chặn bộ lọc và lịch ở 1024px", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/search");
+  const clear = page.getByRole("button", { name: "Xóa bộ lọc" });
+  await clear.click();
+  await expect(page.locator(".chatbot-button")).toHaveAttribute("aria-expanded", "false");
+  const form = await page.locator(".search-toolbar-card").boundingBox();
+  const filters = await page.locator(".filter-card").boundingBox();
+  expect(filters!.y - form!.y - form!.height).toBeGreaterThanOrEqual(16);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator(".passenger-selector-trigger").click();
+  await expect(page.locator(".passenger-stepper-button").first()).toBeVisible();
+  for (const button of await page.locator(".passenger-stepper-button").all()) {
+    const bounds = await button.boundingBox();
+    expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(44);
+  }
+
+  await seedAuthSession(page, { roles: ["operations_staff"], permissions: ["backoffice.admin"] });
+  await page.goto("/backoffice/audit");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const calendar = page.locator("label").filter({ hasText: "Đến ngày" }).locator(".date-input-picker-button");
+  await calendar.click({ trial: true });
+  await expect(page.locator(".chatbot-root")).not.toHaveCSS("position", "fixed");
+});
+
+test("CSKH có quyền thấy CMS từ tổng quan và thanh điều hướng", async ({ page }) => {
+  await seedAuthSession(page, {
+    roles: ["customer_support"], permissions: ["backoffice.support", "backoffice.cms"]
+  });
+  await page.goto("/backoffice");
+  await page.locator('main a[href="/backoffice/cms"]').first().click();
+  await expect(page.locator('.backoffice-module-nav a[href="/backoffice/cms"]')).toHaveAttribute("aria-current", "page");
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    const columns = page.locator(".cms-footer-preview");
+    await expect(columns).toBeVisible();
+    expect(await columns.evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(1);
+  }
+});
+
+test("doanh thu tải mới đúng kỳ, không lỗi khởi tạo hoặc lộ liên kết CMS", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("tablet"));
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await seedAuthSession(page, { roles: ["operations_staff"], permissions: ["backoffice.operations"] });
+  await page.route("**/api/backoffice/operations/revenue**", (route) => route.fulfill(jsonResponse({
+    granularity: "day", periodLabel: "Kỳ kiểm thử", generatedAt: "2026-12-16T12:00:00Z",
+    totalRevenue: 0, paidAmount: 0, refundedAmount: 0, soldTicketCount: 0, refundedTicketCount: 0, buckets: []
+  })));
+  await page.goto("/backoffice");
+  await expect(page.locator('main a[href="/backoffice/operations"]').first()).toBeVisible();
+  await expect(page.locator('main a[href="/backoffice/cms"]')).toHaveCount(0);
+  await page.goto("/backoffice/revenue");
+  for (let i = 0; i < 3; i++) {
+    if (i) await page.reload();
+    await expect(page.locator(".revenue-toolbar")).toContainText("Kỳ kiểm thử");
+    await expect(page.locator('.backoffice-module-nav a[href="/backoffice/cms"]')).toHaveCount(0);
+    await expect(page.locator(".revenue-range-grid input[type=text]").first()).not.toHaveValue("");
+    expect((await page.locator(".revenue-segmented-control button").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("thẻ voucher và nhật ký dài nằm gọn trên màn hình hẹp", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name.includes("tablet"));
+  await seedAuthSession(page, {
+    roles: ["operations_staff"], permissions: ["backoffice.operations", "backoffice.admin"]
+  });
+  await page.route("**/api/backoffice/operations/vouchers**", (route) => route.fulfill(jsonResponse({
+    queryEmail: null, queryCode: null, queryStatus: null,
+    vouchers: [{
+      voucherId: 1, userId: 1, memberEmail: "demo@example.com", memberDisplayName: "Hội viên",
+      voucherCode: "DEMO", title: "Ưu đãi", description: "Kiểm thử", discountAmount: 50000,
+      currency: "VND", status: "AVAILABLE", expiresAt: "2030-12-31T16:59:00Z", usedAt: null, bookingCode: null
+    }]
+  })));
+  await page.goto("/backoffice/operations");
+  const expiry = page.locator(".voucher-edit-grid .date-input-shell input[type=text]");
+  await expect(expiry).toBeVisible();
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await expiry.evaluate((input) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(1);
+    expect((await expiry.boundingBox())!.width).toBeGreaterThan(198);
+  }
+
+  await page.route("**/api/admin/users", (route) => route.fulfill(jsonResponse([])));
+  await page.route("**/api/admin/dashboard", (route) => route.fulfill(jsonResponse({
+    metrics: [], modules: [], auditTrail: [{
+      id: 1, actor: "staff@example.com", action: "Kiểm tra", target: "X".repeat(100), time: "16/12/2026 12:00"
+    }]
+  })));
+  await page.goto("/backoffice/admin");
+  const card = page.locator("#admin-audit-trail .admin-nested-card").first();
+  await expect(card).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 740 });
+    expect(await card.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    const button = await card.getByRole("button", { name: "Xóa nhật ký" }).boundingBox();
+    expect(button!.x + button!.width).toBeLessThanOrEqual(width);
+  }
 });
