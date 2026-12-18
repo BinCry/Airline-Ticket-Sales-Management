@@ -135,6 +135,98 @@ test("trang chủ giữ lối quản lý đặt chỗ và chỉ có một lối 
   await expect(header.locator('a[href="/search"]:visible')).toHaveCount(1);
 });
 
+test("ô tìm chuyến và nút đảo chiều thẳng hàng khi đổi loại hành trình", async ({ page }, testInfo) => {
+  const mobile = testInfo.project.name.includes("mobile");
+  const widths = mobile ? [320, 390, 640] : [820, 821, 1181, 1440];
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  const form = page.locator(".search-panel");
+  const pair = form.locator(".route-pair");
+  const swap = pair.getByRole("button", { name: "Đảo chiều" });
+  const airports = pair.locator("input");
+  const origin = await airports.first().inputValue();
+  const destination = await airports.last().inputValue();
+  await swap.click();
+  await expect(airports.first()).toHaveValue(destination);
+  await expect(airports.last()).toHaveValue(origin);
+
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const trip of ["Một chiều", "Khứ hồi"]) {
+      await form.getByRole("button", { name: trip, exact: true }).click();
+      const metrics = await form.evaluate((panel) => {
+        const boxes = (selector: string) => Array.from(panel.querySelectorAll(selector), (element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return { x, y, width, height, cx: x + width / 2, cy: y + height / 2 };
+        });
+        return {
+          routes: boxes(".route-field input"),
+          swap: boxes(".swap-button")[0],
+          toggles: boxes(".toggle"),
+          fields: boxes(".field-grid input[type=text], .passenger-selector-trigger"),
+          overflow: panel.scrollWidth - panel.clientWidth
+        };
+      });
+      const [from, to] = metrics.routes;
+      const [first, second] = metrics.fields;
+      const [oneWay, roundTrip] = metrics.toggles;
+      expect(Math.abs(oneWay.y - roundTrip.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(oneWay.width - roundTrip.width)).toBeLessThanOrEqual(1);
+      expect(metrics.overflow).toBeLessThanOrEqual(1);
+      expect(metrics.fields).toHaveLength(trip === "Khứ hồi" ? 3 : 2);
+      for (const field of metrics.fields) {
+        expect(Math.abs(field.height - first.height)).toBeLessThanOrEqual(1);
+      }
+      if (width > 820) {
+        expect(Math.abs(from.cy - metrics.swap.cy)).toBeLessThanOrEqual(1);
+        expect(Math.abs(to.cy - metrics.swap.cy)).toBeLessThanOrEqual(1);
+        expect(Math.abs(first.y - second.y)).toBeLessThanOrEqual(1);
+      } else {
+        expect(Math.abs(from.cx - metrics.swap.cx)).toBeLessThanOrEqual(1);
+        expect(Math.abs(to.cx - metrics.swap.cx)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+});
+
+test("tìm lại chuyến bay: ngày và hành khách đồng đều, tuyến gợi ý không bị cắt", async ({ page }) => {
+  await page.goto("/search", { waitUntil: "domcontentloaded" });
+  const form = page.locator(".search-toolbar-card");
+  await form.getByRole("button", { name: "Khứ hồi", exact: true }).click();
+  for (const width of [320, 390, 820, 821, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const boxes = await form.locator(".search-toolbar-detail-grid input[type=text], .passenger-selector-trigger")
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+    expect(boxes).toHaveLength(3);
+    for (const box of boxes.slice(1)) {
+      expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1);
+      const axis = width > 820 ? "y" : "x";
+      expect(Math.abs(box[axis] - boxes[0][axis])).toBeLessThanOrEqual(1);
+    }
+    const chips = form.locator(".search-preset-chips");
+    await expect(chips.locator("button").first()).toBeVisible();
+    expect(await chips.evaluate((list) => list.scrollWidth <= list.clientWidth + 1 &&
+      Array.from(list.children).every((chip) => chip.getBoundingClientRect().height >= 44 &&
+        chip.scrollWidth <= chip.clientWidth + 1 && getComputedStyle(chip).whiteSpace === "nowrap")
+    )).toBe(true);
+  }
+});
+
+test("nút tra cứu chuyến bay ngang hàng với ô mã và lịch", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium-desktop");
+  await page.goto("/flight-status", { waitUntil: "domcontentloaded" });
+  const grid = page.locator(".lookup-card .compact-grid");
+  await expect(grid).toBeVisible();
+  for (const width of [769, 821, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [code, date, submit] = await grid.locator("input:not(.date-input-native-proxy), .button")
+      .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+    for (const input of [code, date]) {
+      expect(Math.abs(submit.y - input.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(submit.height - input.height)).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test("bố cục vẫn dùng được ở màn hình 320px và mobile landscape", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "chromium-mobile");
 
@@ -419,6 +511,12 @@ test("CSKH có quyền thấy CMS từ tổng quan và thanh điều hướng", 
     const columns = page.locator(".cms-footer-preview");
     await expect(columns).toBeVisible();
     expect(await columns.evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(1);
+    const editor = page.locator(".cms-editor-grid").first();
+    await expect(editor).toBeVisible();
+    await expect(editor.locator("select").first()).toBeVisible();
+    expect(await editor.evaluate((grid) => Array.from(grid.querySelectorAll("select")).every(
+      (select) => Math.abs(select.getBoundingClientRect().width - grid.clientWidth) <= 1
+    ))).toBe(true);
   }
 });
 

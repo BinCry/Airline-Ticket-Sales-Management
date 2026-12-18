@@ -216,7 +216,7 @@ export function FlightSearchPanel() {
           <small role="status">
             {dangTaiSanBayDi
               ? "Đang tải gợi ý sân bay..."
-              : "Nhập mã hoặc tên thành phố để nhận gợi ý sân bay."}
+              : "Mã sân bay hoặc thành phố"}
           </small>
         </label>
         <button
@@ -245,7 +245,7 @@ export function FlightSearchPanel() {
           <small role="status">
             {dangTaiSanBayDen
               ? "Đang tải gợi ý sân bay..."
-              : "Gợi ý sân bay sẽ hiển thị khi bạn nhập mã hoặc tên thành phố."}
+              : "Mã sân bay hoặc thành phố"}
           </small>
         </label>
       </div>
@@ -270,6 +270,7 @@ export function FlightSearchPanel() {
         ) : null}
         <div className="passenger-selector-grid-item">
           <PassengerSelector
+            compact
             counts={{ adult: adultCount, child: childCount, infant: infantCount }}
             onChange={(counts) => {
               setAdultCount(counts.adult);

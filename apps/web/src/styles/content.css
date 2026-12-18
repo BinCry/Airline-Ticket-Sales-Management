@@ -390,6 +390,27 @@
   align-items: start;
 }
 
+.field-grid.sales-lookup-fields,
+.sales-lookup-fields + .booking-action-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+
+.sales-lookup-fields + .booking-action-list > .button:hover {
+  transform: none;
+}
+
+.cms-editor-grid > .field,
+.sales-lookup-fields > .field {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .field-grid.cms-editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .cms-footer-preview,
 .field-grid.voucher-edit-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));

@@ -185,11 +185,10 @@ export function BackofficeSalesPageClient() {
 
         <form className="lookup-card" onSubmit={handleLookup}>
           <SectionHeading
-            eyebrow="Tra cứu booking"
-            title="Tìm nhanh theo mã đặt chỗ hoặc email liên hệ"
-            description="Dùng để mở lại hồ sơ khách đã có, hoặc chuyển sang luồng tìm chuyến bay và chọn ghế để tạo booking hộ."
+            eyebrow="Tra cứu đặt chỗ"
+            title="Tìm theo mã đặt chỗ hoặc email"
           />
-          <div className="field-grid compact-grid">
+          <div className="field-grid sales-lookup-fields">
             <label className="field">
               <span>Mã đặt chỗ</span>
               <input
@@ -213,7 +212,7 @@ export function BackofficeSalesPageClient() {
               className="button button-secondary"
               disabled={!accessToken || state === "loading" || pendingAction !== null}
             >
-              {state === "loading" ? "Đang tra cứu..." : "Tải danh sách booking"}
+              {state === "loading" ? "Đang tra cứu..." : "Tra cứu đặt chỗ"}
             </button>
             <Link href={createBackofficeSalesSearchHref()} className="button button-primary">
               Tạo booking hộ

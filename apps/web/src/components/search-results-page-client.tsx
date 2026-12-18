@@ -740,42 +740,38 @@ export function SearchResultsPageClient({
                     onChange={setReturnDate}
                   />
                 </label>
-              </div>
-
-              <div className="search-toolbar-presets-strip">
-                <div className="search-preset-group">
-                  <span className="search-preset-label">Tuyến gợi ý:</span>
-                  <div className="search-preset-chips">
-                    {routePresets.slice(0, 6).map((route) => (
-                      <button
-                        key={`${route.from}-${route.to}`}
-                        type="button"
-                        className={
-                          from === route.from && to === route.to
-                            ? "assurance-chip filter-chip-button active"
-                            : "assurance-chip filter-chip-button"
-                        }
-                        onClick={() => xuLyChonTuyenNhanh(route)}
-                      >
-                        {route.from} → {route.to}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <PassengerSelector
+                  compact
+                  counts={{ adult: adultCount, child: childCount, infant: infantCount }}
+                  onChange={(counts) => {
+                    setAdultCount(counts.adult);
+                    setChildCount(counts.child);
+                    setInfantCount(counts.infant);
+                  }}
+                />
               </div>
             </div>
 
-            <PassengerSelector
-              counts={{ adult: adultCount, child: childCount, infant: infantCount }}
-              onChange={(counts) => {
-                setAdultCount(counts.adult);
-                setChildCount(counts.child);
-                setInfantCount(counts.infant);
-              }}
-            />
-          </div>
+            <div className="search-toolbar-presets-strip">
+              <span className="search-preset-label">Tuyến gợi ý:</span>
+              <div className="search-preset-chips">
+                {routePresets.slice(0, 6).map((route) => (
+                  <button
+                    key={`${route.from}-${route.to}`}
+                    type="button"
+                    className={
+                      from === route.from && to === route.to
+                        ? "assurance-chip filter-chip-button active"
+                        : "assurance-chip filter-chip-button"
+                    }
+                    onClick={() => xuLyChonTuyenNhanh(route)}
+                  >
+                    {route.from} → {route.to}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          <div className="search-toolbar-action-row">
             <button
               className="button button-primary search-toolbar-submit"
               type="submit"

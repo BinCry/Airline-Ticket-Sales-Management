@@ -269,7 +269,7 @@ export function BackofficeCmsPageClient() {
               title="Thêm nội dung mới vào danh sách biên tập"
               description="Mỗi mục có thể được lưu nháp trước khi phát hành ra website công khai."
             />
-            <div className="field-grid compact-grid">
+            <div className="field-grid compact-grid cms-editor-grid">
               <label className="field">
                 <span>Nhóm nội dung</span>
                 <select
@@ -464,7 +464,7 @@ export function BackofficeCmsPageClient() {
                       <span className="pill">{entry.archived ? "Đã lưu trữ" : `Thứ tự ${entry.sortOrder}`}</span>
                     </div>
 
-                    <div className="field-grid compact-grid">
+                    <div className="field-grid compact-grid cms-editor-grid">
                       <label className="field">
                         <span>Nhóm nội dung</span>
                         <select

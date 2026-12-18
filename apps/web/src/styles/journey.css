@@ -102,14 +102,60 @@
 }
 
 .search-panel > .field-grid {
-  /* Tự chuyển 3 → 2 → 1 cột theo bề rộng thực của panel, kể cả khi
-     trình duyệt zoom hoặc form nằm trong cột desktop hẹp. */
-  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
-  align-items: end;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
 }
 
-.search-toolbar-grid {
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.56fr);
+.search-panel .passenger-selector-grid-item:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+.search-panel .passenger-selector-trigger,
+.search-toolbar-card .passenger-selector-trigger {
+  min-height: 52px;
+  align-items: center;
+  padding-block: 0;
+}
+
+.search-panel .passenger-selector-trigger svg,
+.search-toolbar-card .passenger-selector-trigger svg {
+  grid-row: 1;
+}
+
+.route-pair .swap-button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+@media (min-width: 821px) {
+  /* Dùng chung hàng nhãn, ô nhập và gợi ý để độ dài gợi ý không làm lệch nút. */
+  .route-pair {
+    grid-template-rows: auto auto auto;
+    row-gap: 8px;
+    align-items: stretch;
+  }
+
+  .route-pair .route-field {
+    grid-row: 1 / -1;
+    grid-template-rows: subgrid;
+    min-width: 0;
+  }
+
+  .route-pair .swap-button {
+    grid-area: 2 / 2;
+    place-self: center;
+  }
+
+  .route-pair .swap-button:hover {
+    transform: none;
+    filter: brightness(1.1);
+  }
+}
+
+.search-toolbar-card:hover,
+.search-toolbar-submit:hover {
+  transform: none;
 }
 
 .search-toolbar-title {
@@ -174,9 +220,26 @@
   margin-top: var(--space-4);
 }
 
+.search-panel .toggle-group,
+.search-toolbar-trip-type {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.search-panel .toggle,
+.search-toolbar-trip-type .toggle {
+  min-height: 44px;
+}
+
+.search-panel .toggle:hover,
+.search-toolbar-trip-type .toggle:hover {
+  transform: none;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
 .home-hero-search-shell .search-panel-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(148px, 0.55fr);
+  grid-template-columns: minmax(0, 1fr) minmax(176px, 0.55fr);
   align-items: start;
 }
 
@@ -191,6 +254,8 @@
   padding: 10px 8px;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   justify-content: center;
 }
 
@@ -215,16 +280,6 @@
   overflow-wrap: anywhere;
   justify-content: flex-start;
   text-align: left;
-}
-
-.search-panel .search-footer {
-  justify-content: flex-end;
-}
-
-/* Chừa vùng an toàn cho nút Trợ lý AI cố định, tránh che CTA tìm chuyến. */
-.home-hero-search-shell .search-footer {
-  justify-content: flex-start;
-  padding-right: 96px;
 }
 
 .journey-phone-play.is-playing,
@@ -311,10 +366,6 @@
     width: 100%;
   }
 
-  .home-hero-search-shell .search-footer {
-    padding-right: 64px;
-  }
-
   .home-hero-search-shell .search-panel-head {
     grid-template-columns: 1fr;
     gap: 14px;
@@ -322,24 +373,6 @@
 
   .home-hero-search-shell .search-mini-metrics {
     justify-content: stretch;
-  }
-
-  .search-toolbar-presets-strip {
-    overflow: hidden;
-  }
-
-  .search-preset-group {
-    display: grid;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .search-preset-chips {
-    flex-wrap: nowrap;
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    padding-bottom: 4px;
   }
 
   .fare-comparison-grid {
