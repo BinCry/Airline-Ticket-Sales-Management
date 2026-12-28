@@ -124,12 +124,15 @@ test("HoloCraft có lối tắt phù hợp trên header desktop và menu di đ�
 });
 
 test("trang chủ giữ lối quản lý đặt chỗ và chỉ có một lối tìm chuyến trong menu", async ({ page }) => {
-  await page.goto("/");
+  // Menu sẵn sàng trước khi WebKit tải xong toàn bộ tài nguyên trên trang.
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".home-hero-manage-link")).toBeVisible();
   await expect(page.locator(".home-hero-manage-link")).toHaveAttribute("href", "/manage-booking");
   await expect(page.getByText("CI/CD Demo", { exact: true })).toHaveCount(0);
   const header = page.locator(".site-header");
   if (await header.locator(".mobile-menu-button").isVisible()) {
     await header.locator(".mobile-menu-button").click();
+    await expect(page.getByRole("dialog", { name: "Điều hướng" })).toBeVisible();
   }
   await expect(header.getByRole("link", { name: "Tìm chuyến bay" })).toHaveAttribute("href", "/search");
   await expect(header.locator('a[href="/search"]:visible')).toHaveCount(1);
