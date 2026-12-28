@@ -478,11 +478,22 @@ test("trợ lý không chặn bộ lọc và lịch ở 1024px", async ({ page }
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("/search");
   const clear = page.getByRole("button", { name: "Xóa bộ lọc" });
+  const timeSlot = page.locator(".search-filter-section .filter-chip-button").first();
+  await timeSlot.click();
+  await expect(timeSlot).toHaveClass(/\bactive\b/);
   await clear.click();
+  await expect(timeSlot).not.toHaveClass(/\bactive\b/);
+  await expect(page.locator(".chatbot-root")).not.toHaveCSS("position", "fixed");
   await expect(page.locator(".chatbot-button")).toHaveAttribute("aria-expanded", "false");
   const form = await page.locator(".search-toolbar-card").boundingBox();
   const filters = await page.locator(".filter-card").boundingBox();
   expect(filters!.y - form!.y - form!.height).toBeGreaterThanOrEqual(16);
+  await page.setViewportSize({ width: 1537, height: 768 });
+  const largeText = await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const chat = await page.locator(".chatbot-button").boundingBox();
+  const toolbar = await page.locator(".search-toolbar-card").boundingBox();
+  expect(chat!.x).toBeGreaterThanOrEqual(toolbar!.x + toolbar!.width);
+  await largeText.evaluate((style) => style.parentNode?.removeChild(style));
   await page.setViewportSize({ width: 320, height: 640 });
   await page.locator(".passenger-selector-trigger").click();
   await expect(page.locator(".passenger-stepper-button").first()).toBeVisible();
@@ -495,7 +506,9 @@ test("trợ lý không chặn bộ lọc và lịch ở 1024px", async ({ page }
   await page.goto("/backoffice/audit");
   await page.setViewportSize({ width: 1024, height: 768 });
   const calendar = page.locator("label").filter({ hasText: "Đến ngày" }).locator(".date-input-picker-button");
-  await calendar.click({ trial: true });
+  await calendar.click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".chatbot-button")).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".chatbot-root")).not.toHaveCSS("position", "fixed");
 });
 
@@ -562,8 +575,14 @@ test("thẻ voucher và nhật ký dài nằm gọn trên màn hình hẹp", asy
   await page.goto("/backoffice/operations");
   const expiry = page.locator(".voucher-edit-grid .date-input-shell input[type=text]");
   await expect(expiry).toBeVisible();
+  const picker = page.locator(".voucher-edit-grid .date-input-picker-button");
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 740 });
+    const value = "31/12/2031 23:59";
+    await expiry.fill(value);
+    await expiry.blur();
+    await expect(expiry).toHaveValue(value);
+    await picker.click({ trial: true });
     expect(await expiry.evaluate((input) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(1);
     expect((await expiry.boundingBox())!.width).toBeGreaterThan(198);
   }
@@ -571,16 +590,26 @@ test("thẻ voucher và nhật ký dài nằm gọn trên màn hình hẹp", asy
   await page.route("**/api/admin/users", (route) => route.fulfill(jsonResponse([])));
   await page.route("**/api/admin/dashboard", (route) => route.fulfill(jsonResponse({
     metrics: [], modules: [], auditTrail: [{
-      id: 1, actor: "staff@example.com", action: "Kiểm tra", target: "X".repeat(100), time: "16/12/2026 12:00"
+      id: 1, actor: "staff".repeat(10) + "@example.com", action: "Kiểm tra", target: "X".repeat(100), time: "16/12/2026 12:00"
     }]
   })));
   await page.goto("/backoffice/admin");
   const card = page.locator("#admin-audit-trail .admin-nested-card").first();
   await expect(card).toBeVisible();
+  const remove = card.getByRole("button", { name: "Xóa nhật ký" });
+  const confirmations: string[] = [];
+  page.on("dialog", async (dialog) => {
+    confirmations.push(dialog.message());
+    await dialog.dismiss();
+  });
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 740 });
     expect(await card.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-    const button = await card.getByRole("button", { name: "Xóa nhật ký" }).boundingBox();
+    const button = await remove.boundingBox();
+    expect(button!.x).toBeGreaterThanOrEqual(0);
     expect(button!.x + button!.width).toBeLessThanOrEqual(width);
+    await remove.click();
+    expect(confirmations.pop()).toContain("Xóa nhật ký");
+    await expect(card).toBeVisible();
   }
 });
