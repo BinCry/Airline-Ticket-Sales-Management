@@ -1657,12 +1657,12 @@ export function BackofficeOperationsPageClient() {
                         )}
                       </label>
                       {isBirthdayVoucher ? (
-                        <div className="field">
+                        <div className="field result-grid-span-full">
                           <span>Hết hạn lúc (giờ Việt Nam)</span>
                           <strong>{voucherExpiryMillis(voucher.expiresAt) === null ? "Chưa xác minh được hạn sử dụng" : formatDateTime(voucher.expiresAt)}</strong>
                         </div>
                       ) : (
-                        <label className="field">
+                        <label className="field result-grid-span-full">
                           <span>Hết hạn lúc</span>
                           <DateTimeField
                             value={draft?.expiresAt ?? toDateTimeLocalValue(voucher.expiresAt)}

@@ -5670,6 +5670,14 @@ thead th {
 }
 
 /* Chỉ thả nổi khi lề bên ngoài khung nội dung 1240px đủ rộng cho nút. */
+@media (width > 1536px) {
+  .chatbot-root .chatbot-button {
+    /* Chừa 18px tới mép màn hình và 12px tới nội dung kể cả khi tăng cỡ chữ. */
+    max-width: calc((100vw - var(--container)) / 2 - 30px);
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (max-width: 1536px) {
   .chatbot-root {
     position: static;
@@ -7390,7 +7398,10 @@ thead th {
 }
 
 .admin-audit-delete-button {
-  min-width: 132px;
+  min-width: min(132px, 100%);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .admin-user-table-card {
