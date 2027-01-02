@@ -20,6 +20,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -131,6 +132,11 @@ public class ApiExceptionHandler {
   @ExceptionHandler(IllegalStateException.class)
   public ResponseEntity<ApiErrorResponse> handleIllegalState(IllegalStateException exception) {
     return buildErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, SYSTEM_UNAVAILABLE_MESSAGE, Map.of());
+  }
+
+  // Người dùng rời trang khi luồng thông báo còn mở: không còn ai nhận phản hồi, cũng không phải lỗi.
+  @ExceptionHandler(AsyncRequestNotUsableException.class)
+  public void handleClosedStream() {
   }
 
   @ExceptionHandler(Exception.class)

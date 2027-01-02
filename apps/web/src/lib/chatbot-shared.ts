@@ -15,7 +15,13 @@ export interface ChatPromptAction {
   prompt: string;
 }
 
-export type ChatWidgetAction = ChatbotAction | ChatPromptAction;
+/** Nút mở tab Nhân viên trong khung chat. */
+export interface ChatStaffAction {
+  label: string;
+  openStaff: true;
+}
+
+export type ChatWidgetAction = ChatbotAction | ChatPromptAction | ChatStaffAction;
 
 export interface ChatFlightCard {
   arrivalTime: string;

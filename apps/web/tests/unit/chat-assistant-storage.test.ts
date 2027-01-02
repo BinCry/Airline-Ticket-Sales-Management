@@ -49,7 +49,7 @@ describe("chat-assistant-storage", () => {
         isPrivate: true,
         actions: [
           { href: "/manage-booking", label: "Mở" },
-          { prompt: "Gặp nhân viên", label: "Gặp nhân viên" }
+          { label: "Gặp nhân viên", openStaff: true }
         ],
         booking: {
           code: "MRV5JD",

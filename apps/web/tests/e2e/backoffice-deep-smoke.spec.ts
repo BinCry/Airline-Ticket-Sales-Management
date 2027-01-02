@@ -273,6 +273,7 @@ test("backoffice support gửi lại email lỗi và đổi trạng thái", asyn
   });
 
   await page.goto("/backoffice/support");
+  await page.getByRole("button", { name: "Email vé", exact: true }).click();
 
   const row = page.locator("tr", { hasText: "guest@example.com" });
   await expect(row).toBeVisible();
