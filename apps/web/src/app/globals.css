@@ -5766,18 +5766,23 @@ thead th {
     padding: 0 16px;
   }
 
+  /* Nút vẫn nằm theo trang để không che biểu mẫu; khung đã mở thì ghim vào màn hình. */
   .chatbot-root .chatbot-panel {
-    width: min(404px, 100%);
-    height: min(632px, calc(100dvh - 136px));
-    max-height: calc(100dvh - 136px);
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 50;
+    width: min(404px, calc(100vw - 36px));
+    height: min(632px, calc(100dvh - 36px));
+    max-height: none;
     margin-right: 0;
   }
 }
 
 @media (max-height: 760px) {
   .chatbot-root .chatbot-panel {
-    height: min(600px, calc(100dvh - 76px));
-    max-height: calc(100dvh - 76px);
+    height: min(600px, calc(100dvh - 96px));
+    max-height: none;
   }
 
   .chatbot-root .chatbot-header,
@@ -5810,12 +5815,18 @@ thead th {
   }
 }
 
+@media (max-width: 1536px) and (max-height: 760px) {
+  .chatbot-root .chatbot-panel {
+    height: min(600px, calc(100dvh - 36px));
+  }
+}
+
 @media (max-width: 520px) {
   .chatbot-root .chatbot-panel {
-    width: 100%;
-    height: min(660px, calc(100dvh - 28px));
-    max-height: calc(100dvh - 28px);
-    margin-right: 0;
+    right: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+    height: min(660px, calc(100dvh - 24px));
   }
 
   .chatbot-root .chatbot-conversation,
@@ -5826,6 +5837,41 @@ thead th {
   .chatbot-root .chatbot-mode-tab {
     padding: 0 12px;
     font-size: 0.78rem;
+  }
+}
+
+/* Điện thoại xoay ngang: dồn tiêu đề và tab vào một hàng để còn chỗ cho nội dung và ô nhập. */
+@media (max-height: 480px) {
+  .chatbot-root .chatbot-panel {
+    width: min(560px, calc(100vw - 36px));
+    padding: 0;
+  }
+
+  .chatbot-root .chatbot-header-copy {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-right: 104px;
+  }
+
+  .chatbot-root .chatbot-title-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-right: 0;
+  }
+
+  .chatbot-root .chatbot-mode-switch {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .chatbot-root .chatbot-body {
+    overflow-y: auto;
+  }
+
+  .chatbot-root .chatbot-conversation,
+  .chatbot-root .chatbot-body-has-starter .chatbot-conversation {
+    min-height: 0;
   }
 }
 

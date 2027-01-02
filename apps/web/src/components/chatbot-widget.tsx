@@ -308,7 +308,8 @@ export function ChatbotWidget() {
   useEffect(() => {
     if (!isOpen) {
       if (hasOpenedRef.current) {
-        requestAnimationFrame(() => triggerRef.current?.focus());
+        // Nút có thể ở cuối trang, nên không cuộn theo khi trả tiêu điểm về nút.
+        requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
       }
       return;
     }
