@@ -176,20 +176,103 @@ const relativeDays: { phrases: string[]; days: number }[] = [
   { phrases: ["hôm nay", "sáng nay", "trưa nay", "chiều nay", "tối nay"], days: 0 }
 ];
 
+// Ngày viết bằng số. "3-4 người" là số lượng và "hỗ trợ 24/7" là giờ làm việc, không phải ngày.
+function findNumericDates(text: string): RegExpMatchArray[] {
+  const normalized = text.normalize("NFC").toLocaleLowerCase("vi-VN");
+  const isServiceHours = /hỗ trợ|ho tro|hotline|tổng đài|tong dai|phục vụ|phuc vu|hoạt động|hoat dong/.test(
+    normalized
+  );
+  const unit =
+    /^\s*(?:người|nguoi|ngày|ngay|đêm|dem|triệu|trieu|tr|vé|khách|khach|kg|giờ|gio|tiếng|tieng|bé|trẻ)(?![\p{L}])/u;
+  const matches = Array.from(
+    normalized.matchAll(/(?<![\d/.-])(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}|\d{2}))?(?![\d/-])/g)
+  ).filter((match) => {
+    const isRange = match[0].includes("-") && !match[3];
+    return (
+      !(isRange && unit.test(normalized.slice(match.index + match[0].length))) &&
+      !(isServiceHours && match[0] === "24/7")
+    );
+  });
+  // Dấu chấm dễ nhầm với số lẻ nên chỉ nhận khi cả câu là ngày, hoặc đứng sau chữ "ngày".
+  const dotted = normalized.match(
+    /(?:^\s*|(?:ngày|ngay)\s+)(\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2}))?(?=\s*$|\s+(?!triệu|trieu|tr\b))/
+  );
+
+  return matches.length > 0 || !dotted ? matches : [dotted];
+}
+
+/** Câu có từ hai ngày trở lên, hoặc nói rõ khứ hồi. */
+export function mentionsReturnTrip(text: string): boolean {
+  return findPhrase(tokenizeChatText(text), "khứ hồi") >= 0 || findNumericDates(text).length > 1;
+}
+
+const weekdayNames: [string, number][] = [
+  ["hai", 0],
+  ["ba", 1],
+  ["tư", 2],
+  ["năm", 3],
+  ["sáu", 4],
+  ["bảy", 5]
+];
+
+// Trả số thứ tự trong tuần, thứ Hai là 0.
+function findWeekday(tokens: ChatToken[]): number | null {
+  if (findPhrase(tokens, "chủ nhật") >= 0) {
+    return 6;
+  }
+
+  for (let index = 0; index + 1 < tokens.length; index += 1) {
+    const isOrdinal = tokens[index - 1]?.plain === "lan";
+    if (!isOrdinal && findPhrase([tokens[index]], "thứ") === 0) {
+      const next = tokens[index + 1];
+      if (/^[2-7]$/.test(next.raw)) {
+        return Number(next.raw) - 2;
+      }
+      const named = weekdayNames.find(([name]) => findPhrase([next], name) === 0);
+      if (named) {
+        return named[1];
+      }
+    }
+  }
+
+  return null;
+}
+
+function resolveWeekday(weekday: number, isNextWeek: boolean, todayIso: string): string {
+  const today = (new Date(`${todayIso}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const days = isNextWeek ? 7 - today + weekday : (weekday - today + 7) % 7;
+
+  return addDaysToIsoDate(todayIso, days);
+}
+
+// "ngày 10" là ngày 10 gần nhất chưa qua.
+function resolveDayOfMonth(day: number, todayIso: string): ParsedDate {
+  const [year, month] = todayIso.split("-").map(Number);
+
+  for (let offset = 0; offset < 12; offset += 1) {
+    const monthIndex = month - 1 + offset;
+    const isoDate = toIsoDate(year + Math.floor(monthIndex / 12), (monthIndex % 12) + 1, day);
+    if (isoDate && isoDate >= todayIso) {
+      return { status: "valid", isoDate };
+    }
+  }
+
+  return { status: "invalid" };
+}
+
 export function parseTravelDate(text: string, todayIso: string): ParsedDate {
   const tokens = tokenizeChatText(text);
+  const plainText = tokens.map((token) => token.plain).join(" ");
   const match =
-    text.match(/(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?(?![\d/-])/) ??
-    tokens
-      .map((token) => token.plain)
-      .join(" ")
-      .match(/\bngay (\d{1,2}) thang (\d{1,2})(?: nam (\d{4}))?\b/);
+    findNumericDates(text)[0] ??
+    plainText.match(/\b(\d{1,2}) thang (\d{1,2})(?: nam (\d{4}))?\b/);
 
   if (match) {
     const day = Number(match[1]);
     const month = Number(match[2]);
     if (match[3]) {
-      const isoDate = toIsoDate(Number(match[3]), month, day);
+      const year = Number(match[3]) + (match[3].length === 2 ? 2000 : 0);
+      const isoDate = toIsoDate(year, month, day);
       if (!isoDate) {
         return { status: "invalid" };
       }
@@ -202,6 +285,20 @@ export function parseTravelDate(text: string, todayIso: string): ParsedDate {
       .map((year) => toIsoDate(year, month, day))
       .find((value) => value !== null && value >= todayIso);
     return isoDate ? { status: "valid", isoDate } : { status: "invalid" };
+  }
+
+  const dayOnly = plainText.match(
+    /\b(?:ngay|mung) (\d{1,2})\b(?! (?:dem|ngay|chuyen|bua|lan|nguoi|thang)\b)/
+  );
+  // Ngày âm lịch thì không đoán.
+  if (dayOnly && !/\b(?:tet|am lich)\b/.test(plainText)) {
+    return resolveDayOfMonth(Number(dayOnly[1]), todayIso);
+  }
+
+  const weekday = findWeekday(tokens);
+  if (weekday !== null) {
+    const isNextWeek = ["tuần sau", "tuần tới"].some((phrase) => findPhrase(tokens, phrase) >= 0);
+    return { status: "valid", isoDate: resolveWeekday(weekday, isNextWeek, todayIso) };
   }
 
   const relative = relativeDays.find(({ phrases }) =>
@@ -223,6 +320,15 @@ export function findFlightCode(text: string): string | null {
 
 const vietnameseSyllable =
   /^(?:ngh|ng|nh|kh|gh|ch|ph|th|tr|qu|gi|[bcdghklmnpqrstvx])?[aeiouy]+(?:ng|nh|ch|[cmnpt])?$/;
+
+// Mã do hệ thống tạo không dùng I, O, 0 và 1. Chữ hoa như "CHUYEN" hay "DANANG" không phải mã.
+export function looksLikeGeneratedCode(word: string): boolean {
+  return (
+    /^(?=.*[A-Z])[A-HJ-NP-Z2-9]{6}$/.test(word) &&
+    (/\d/.test(word) ||
+      (!vietnameseSyllable.test(word.toLowerCase()) && findLocations(word).length === 0))
+  );
+}
 
 export function findBookingCode(text: string, hasBookingPhrase: boolean): string | null {
   const tokens = tokenizeChatText(text);

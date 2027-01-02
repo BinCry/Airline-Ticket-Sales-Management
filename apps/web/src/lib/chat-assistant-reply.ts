@@ -82,6 +82,7 @@ function toFlightCard(flight: ApiFlightCard, criteria: ApiFlightSearchCriteria):
 const problemReplies: Record<FlightSearchProblem, string> = {
   "invalid-date": "Ngày này không có trong lịch. Bạn nhập lại giúp mình, ví dụ: 5/1.",
   "past-date": "Ngày này đã qua. Bạn chọn một ngày từ hôm nay trở đi nhé.",
+  "unclear-date": "Mình chưa rõ ngày bạn muốn bay. Bạn ghi cụ thể giúp mình, ví dụ: 5/1 hoặc thứ 6.",
   "same-place": "Điểm đi và điểm đến đang trùng nhau. Bạn cho mình biết lại nhé."
 };
 
@@ -93,7 +94,8 @@ const missingReplies = {
 
 async function replyFlightSearch(
   slots: FlightSlots,
-  problem: FlightSearchProblem | null
+  problem: FlightSearchProblem | null,
+  hasReturn = false
 ): Promise<AssistantReply> {
   const base = { slots, isPrivate: false };
 
@@ -136,7 +138,8 @@ async function replyFlightSearch(
       ...base,
       reply:
         `Có ${outboundFlights.length} chuyến ${route}` +
-        (isShortened ? `. Dưới đây là ${MAX_FLIGHT_CARDS} chuyến đầu:` : ":"),
+        (isShortened ? `. Dưới đây là ${MAX_FLIGHT_CARDS} chuyến đầu:` : ":") +
+        (hasReturn ? "\nMình mới xem chiều đi. Chiều về bạn chọn ở trang tìm chuyến nhé." : ""),
       flights: outboundFlights
         .slice(0, MAX_FLIGHT_CARDS)
         .map((flight) => toFlightCard(flight, criteria)),
@@ -204,7 +207,11 @@ async function replyBooking(
   code: string | null,
   { session, slots }: ReplyContext
 ): Promise<AssistantReply> {
-  const base = { slots, isPrivate: true };
+  const nextSlots: FlightSlots = {
+    ...slots,
+    awaiting: !code ? "booking" : slots.awaiting === "booking" ? null : slots.awaiting
+  };
+  const base = { slots: nextSlots, isPrivate: true };
   const canReadOwnBookings = session?.user.permissions.includes(CUSTOMER_PERMISSION) ?? false;
 
   if (!code) {
@@ -289,6 +296,6 @@ export async function buildAssistantReply(
     case "flight-status":
       return replyFlightStatus(intent.code, context.slots);
     case "flight-search":
-      return replyFlightSearch(intent.slots, intent.problem);
+      return replyFlightSearch(intent.slots, intent.problem, intent.hasReturn);
   }
 }

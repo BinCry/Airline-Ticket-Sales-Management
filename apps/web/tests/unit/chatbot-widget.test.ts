@@ -37,4 +37,10 @@ describe("chatbot-widget", () => {
       { role: "user", content: "Câu hai" }
     ]);
   });
+
+  it("che mã đặt chỗ còn sót trước khi gửi", () => {
+    expect(buildOutboundMessages([{ id: "1", role: "user", content: "MRVQJD ạ" }])).toEqual([
+      { role: "user", content: "[mã đặt chỗ] ạ" }
+    ]);
+  });
 });

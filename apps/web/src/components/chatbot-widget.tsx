@@ -21,6 +21,7 @@ import {
   chatbotModeConfig,
   chatbotModeOrder,
   looksLikeWeatherQuestion,
+  redactBookingCodes,
   type ChatAuthor,
   type ChatMode,
   type ChatbotApiMessage,
@@ -77,7 +78,7 @@ function getSessionStorage(): Storage | undefined {
 export function buildOutboundMessages(messages: StoredChatMessage[]): ChatbotApiMessage[] {
   return messages
     .filter((message) => !message.isPrivate && !message.pending)
-    .map(({ content, role }) => ({ content, role }));
+    .map(({ content, role }) => ({ content: redactBookingCodes(content), role }));
 }
 
 export function buildPendingLabel(mode: ChatMode, content: string) {

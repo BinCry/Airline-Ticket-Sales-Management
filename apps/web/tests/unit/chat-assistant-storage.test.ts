@@ -131,4 +131,11 @@ describe("chat-assistant-storage", () => {
       expect(() => clearConversation(target)).not.toThrow();
     }
   });
+
+  it("giữ trạng thái đang chờ mã đặt chỗ", () => {
+    const value = conversation([message("1")]);
+    value.slotsByMode.support = { ...EMPTY_FLIGHT_SLOTS, awaiting: "booking" };
+    saveConversation(storage, null, value);
+    expect(loadConversation(storage, null)).toEqual(value);
+  });
 });

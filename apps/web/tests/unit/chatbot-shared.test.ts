@@ -11,4 +11,9 @@ describe("redactBookingCodes", () => {
       "[mã đặt chỗ], chuyến AT02270103 ngày 050127"
     );
   });
+
+  it("che cả mã đặt chỗ chỉ có chữ", () => {
+    expect(redactBookingCodes("Xem giúp mình MRVQJD")).toBe("Xem giúp mình [mã đặt chỗ]");
+    expect(redactBookingCodes("CHUYEN DANANG PLEIKU")).toBe("CHUYEN DANANG PLEIKU");
+  });
 });

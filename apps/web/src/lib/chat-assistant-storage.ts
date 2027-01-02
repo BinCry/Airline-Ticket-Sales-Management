@@ -96,7 +96,7 @@ function isSlots(value: unknown): boolean {
     isLocation(value.from) &&
     isLocation(value.to) &&
     (value.date === null || typeof value.date === "string") &&
-    [null, "from", "to", "date"].includes(value.awaiting as string | null)
+    [null, "from", "to", "date", "booking"].includes(value.awaiting as string | null)
   );
 }
 

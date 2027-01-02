@@ -3,6 +3,8 @@ import {
   findFlightCode,
   findLocations,
   findPhrase,
+  looksLikeGeneratedCode,
+  mentionsReturnTrip,
   parseTravelDate,
   tokenizeChatText,
   type ChatLocation,
@@ -15,7 +17,7 @@ export interface FlightSlots {
   from: ChatLocation | null;
   to: ChatLocation | null;
   date: string | null;
-  awaiting: "from" | "to" | "date" | null;
+  awaiting: "from" | "to" | "date" | "booking" | null;
 }
 
 export const EMPTY_FLIGHT_SLOTS: FlightSlots = {
@@ -25,13 +27,19 @@ export const EMPTY_FLIGHT_SLOTS: FlightSlots = {
   awaiting: null
 };
 
-export type FlightSearchProblem = "invalid-date" | "past-date" | "same-place";
+export type FlightSearchProblem = "invalid-date" | "past-date" | "same-place" | "unclear-date";
 
 export type ChatIntent =
   | { kind: "staff" }
   | { kind: "booking"; code: string | null }
   | { kind: "flight-status"; code: string }
-  | { kind: "flight-search"; slots: FlightSlots; problem: FlightSearchProblem | null }
+  | {
+      kind: "flight-search";
+      slots: FlightSlots;
+      problem: FlightSearchProblem | null;
+      /** Khách nói cả chiều về, trong khi trợ lý chỉ tìm chiều đi. */
+      hasReturn?: boolean;
+    }
   | { kind: "none" };
 
 // Câu trả lời cho phần đang hỏi thường ngắn; câu dài hơn được xét như câu hỏi mới.
@@ -53,24 +61,104 @@ function isStaffRequest(tokens: ChatToken[]): boolean {
   );
 }
 
-function isAfterSalesQuestion(tokens: ChatToken[]): boolean {
-  return hasAny(tokens, [
-    "hoàn",
-    "đổi",
-    "hủy",
-    "hành lý",
-    "check in",
-    "checkin",
-    "thủ tục",
-    "thanh toán",
+// Hỏi về tình trạng: có mã chuyến thì tra chuyến đó.
+const disruptionPhrases = ["hủy", "trễ", "delay", "lỡ chuyến", "tình trạng"];
+
+// Hỏi về dịch vụ hoặc vé đã mua: để FAQ trả lời, kể cả khi có mã chuyến.
+const servicePhrases = [
+  "hoàn",
+  "dời",
+  "hành lý",
+  "ký gửi",
+  "xách tay",
+  "mang",
+  "kg",
+  "check in",
+  "checkin",
+  "thủ tục",
+  "thanh toán",
+  "voucher",
+  "email",
+  "hóa đơn",
+  "giấy",
+  "đền bù",
+  "bồi thường",
+  "chưa nhận",
+  "suất ăn",
+  "chọn ghế"
+];
+
+function isServiceQuestion(tokens: ChatToken[]): boolean {
+  const change = findPhrase(tokens, "đổi");
+
+  return (
+    hasAny(tokens, servicePhrases) ||
+    (change >= 0 && !hasAny(tokens, ["đổi giờ", "đổi cổng", "đổi cửa"])) ||
+    // "tra ve" không dấu có thể là "tra vé" nên chỉ nhận khi có dấu.
+    tokens.some((token) => token.raw.toLocaleLowerCase("vi-VN") === "trả")
+  );
+}
+
+// "Gợi ý lịch trình Huế Đà Nẵng 3 ngày 2 đêm" là hỏi du lịch, trừ khi khách nhắc tới vé.
+function isTripPlanning(tokens: ChatToken[]): boolean {
+  const plainText = tokens.map((token) => token.plain).join(" ");
+  const hasCue =
+    hasAny(tokens, ["gợi ý", "du lịch", "lịch trình", "chơi", "ăn gì", "ở đâu"]) ||
+    /\b\d+ ngay \d+ dem\b/.test(plainText);
+
+  return hasCue && !hasAny(tokens, ["vé", "chuyến bay", "lịch bay"]);
+}
+
+// "về" phải có dấu, vì "ve" cũng là "vé".
+function isReturnLeg(tokens: ChatToken[]): boolean {
+  return tokens.some((token) => token.raw.toLocaleLowerCase("vi-VN") === "về");
+}
+
+function mentionsVagueDate(tokens: ChatToken[]): boolean {
+  return (
+    hasAny(tokens, ["ngày", "tuần", "tháng", "tết", "lễ"]) ||
+    tokens.some((token) => /^\d+$/.test(token.raw))
+  );
+}
+
+function findRequestedBookingCode(
+  message: string,
+  tokens: ChatToken[],
+  hasBookingPhrase: boolean,
+  isAwaitingCode: boolean
+): string | null {
+  const isShort = tokens.length <= MAX_ANSWER_WORDS;
+  const isPromotion = hasAny(tokens, [
     "voucher",
-    "trễ",
-    "lỡ chuyến",
-    "tình trạng",
-    "email",
-    "hóa đơn",
-    "giấy tờ"
+    "giảm giá",
+    "khuyến mãi",
+    "ưu đãi",
+    "áp",
+    "dùng",
+    "nhập"
   ]);
+  const hasCue =
+    hasBookingPhrase ||
+    (!isPromotion &&
+      ((isAwaitingCode && isShort) || hasAny(tokens, ["đặt chỗ", "đơn", "mã", "vé"])));
+  const code = findBookingCode(message, hasCue);
+
+  if (code || isPromotion || !isShort) {
+    return code;
+  }
+
+  // Khách trả lời "mrvqjd" ngay sau khi được hỏi mã.
+  if (isAwaitingCode && tokens.length === 1) {
+    const typed = tokens[0].raw.toUpperCase();
+    return looksLikeGeneratedCode(typed) ? typed : null;
+  }
+
+  const isLookup = hasAny(tokens, ["xem", "kiểm tra", "check", "tra", "tìm"]);
+  return (
+    tokens.find(
+      ({ raw }) => looksLikeGeneratedCode(raw) && !findFlightCode(raw) && (/\d/.test(raw) || isLookup)
+    )?.raw ?? null
+  );
 }
 
 function mentionsFlight(tokens: ChatToken[]): boolean {
@@ -100,13 +188,22 @@ function isRoute(tokens: ChatToken[], [first, second]: LocationMention[]): boole
   return between.length === 0 || hasAny(between, ["đi", "đến", "tới", "ra", "vào", "về"]);
 }
 
-function isOrigin(tokens: ChatToken[], mention: LocationMention): boolean {
+function isPrecededBy(
+  tokens: ChatToken[],
+  mention: LocationMention,
+  words: string[]
+): boolean {
   let index = mention.start - 1;
   while (["san", "bay", "thanh", "pho", "tp"].includes(tokens[index]?.plain ?? "")) {
     index -= 1;
   }
 
-  return tokens[index] !== undefined && findPhrase([tokens[index]], "từ") === 0;
+  const previous = tokens[index];
+  return previous !== undefined && words.some((word) => findPhrase([previous], word) === 0);
+}
+
+function isOrigin(tokens: ChatToken[], mention: LocationMention): boolean {
+  return isPrecededBy(tokens, mention, ["từ"]);
 }
 
 function toLocation({ code, name }: LocationMention): ChatLocation {
@@ -121,7 +218,9 @@ function applyLocations(
   const [first, second] = mentions;
 
   if (!first) {
-    return { from: slots.from, to: slots.to };
+    return slots.awaiting === null && isReturnLeg(tokens)
+      ? { from: slots.to, to: slots.from }
+      : { from: slots.from, to: slots.to };
   }
 
   if (second) {
@@ -131,7 +230,8 @@ function applyLocations(
   }
 
   const location = toLocation(first);
-  if (isOrigin(tokens, first) || slots.awaiting === "from") {
+  const isDestination = isPrecededBy(tokens, first, ["đi", "đến", "tới", "về"]);
+  if (isOrigin(tokens, first) || (slots.awaiting === "from" && !isDestination)) {
     return { from: location, to: slots.to };
   }
 
@@ -142,7 +242,7 @@ function applyLocations(
 
 export function resolveChatIntent(
   message: string,
-  slots: FlightSlots,
+  savedSlots: FlightSlots,
   todayIso: string
 ): ChatIntent {
   const tokens = tokenizeChatText(message);
@@ -151,28 +251,26 @@ export function resolveChatIntent(
     return { kind: "staff" };
   }
 
+  const isAwaitingCode = savedSlots.awaiting === "booking";
+  const slots: FlightSlots = isAwaitingCode ? { ...savedSlots, awaiting: null } : savedSlots;
   const hasBookingPhrase = hasAny(tokens, ["mã đặt chỗ", "booking", "PNR"]);
-  const bookingCode = findBookingCode(
-    message,
-    hasBookingPhrase ||
-      (hasAny(tokens, ["đặt chỗ", "đơn", "mã", "vé"]) &&
-        !hasAny(tokens, ["voucher", "giảm giá", "khuyến mãi"]))
-  );
+  const bookingCode = findRequestedBookingCode(message, tokens, hasBookingPhrase, isAwaitingCode);
   if (bookingCode) {
     return { kind: "booking", code: bookingCode };
   }
 
-  const isAfterSales = isAfterSalesQuestion(tokens);
+  const isService = isServiceQuestion(tokens);
+  const isAfterSales = isService || hasAny(tokens, disruptionPhrases);
   if (hasBookingPhrase && !isAfterSales && hasAny(tokens, ["tra", "xem", "tìm"])) {
     return { kind: "booking", code: null };
   }
 
   const flightCode = findFlightCode(message);
-  if (flightCode) {
+  if (flightCode && !isService) {
     return { kind: "flight-status", code: flightCode };
   }
 
-  if (isAfterSales || looksLikeWeatherQuestion(message)) {
+  if (isAfterSales || looksLikeWeatherQuestion(message) || isTripPlanning(tokens)) {
     return { kind: "none" };
   }
 
@@ -189,7 +287,17 @@ export function resolveChatIntent(
     hasFullSearch &&
     hasDate &&
     mentions.length === 0 &&
-    (aboutFlight || tokens.length <= 4 || hasAny(tokens, ["còn", "thì sao"]));
+    (aboutFlight || tokens.length <= 4 || isReturnLeg(tokens) || hasAny(tokens, ["còn", "thì sao"]));
+
+  if (
+    slots.awaiting === "date" &&
+    !hasDate &&
+    mentions.length === 0 &&
+    tokens.length <= MAX_ANSWER_WORDS &&
+    mentionsVagueDate(tokens)
+  ) {
+    return { kind: "flight-search", problem: "unclear-date", slots };
+  }
 
   if (
     !(aboutFlight && mentions.length > 0) &&
@@ -231,6 +339,7 @@ export function resolveChatIntent(
   return {
     kind: "flight-search",
     problem: null,
+    hasReturn: mentionsReturnTrip(message),
     slots: { from, to, date: nextDate, awaiting }
   };
 }

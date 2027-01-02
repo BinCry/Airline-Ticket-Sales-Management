@@ -1,4 +1,4 @@
-import { findFlightCode } from "@/lib/chat-assistant-parse";
+import { findFlightCode, looksLikeGeneratedCode } from "@/lib/chat-assistant-parse";
 
 export type ChatMode = "support" | "travel";
 
@@ -71,7 +71,10 @@ export function looksLikeWeatherQuestion(message: string): boolean {
 // Mã đặt chỗ gồm 6 chữ và số; mã chuyến bay dạng này vẫn được giữ.
 export function redactBookingCodes(text: string): string {
   return text.replace(/(?<![\p{L}\p{N}])[A-Za-z0-9]{6}(?![\p{L}\p{N}])/gu, (word) =>
-    /[A-Za-z]/.test(word) && /\d/.test(word) && !findFlightCode(word) ? "[mã đặt chỗ]" : word
+    looksLikeGeneratedCode(word) ||
+    (/[A-Za-z]/.test(word) && /\d/.test(word) && !findFlightCode(word))
+      ? "[mã đặt chỗ]"
+      : word
   );
 }
 

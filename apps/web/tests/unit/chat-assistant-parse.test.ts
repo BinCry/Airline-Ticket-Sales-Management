@@ -79,4 +79,35 @@ describe("chat-assistant-parse", () => {
   ])("nhận mã đặt chỗ trong %s", (text, hasPhrase, expected) => {
     expect(findBookingCode(text, hasPhrase)).toBe(expected);
   });
+
+  // 02/01/2027 là thứ Bảy.
+  it.each([
+    ["10 tháng 1", "2027-01-10"],
+    ["ngày 10", "2027-01-10"],
+    ["ngày 1", "2027-02-01"],
+    ["mùng 5", "2027-01-05"],
+    ["10/1/27", "2027-01-10"],
+    ["10.1", "2027-01-10"],
+    ["thứ 6", "2027-01-08"],
+    ["thu sau", "2027-01-08"],
+    ["thứ bảy", "2027-01-02"],
+    ["chủ nhật", "2027-01-03"],
+    ["thứ 6 tuần sau", "2027-01-08"],
+    ["chủ nhật tuần sau", "2027-01-10"]
+  ])("đọc cách nói ngày thường gặp: %s", (text, isoDate) => {
+    expect(parseTravelDate(text, TODAY)).toEqual({ status: "valid", isoDate });
+  });
+
+  it.each([
+    "SGN HAN 3-4 người",
+    "đi 2-3 ngày",
+    "khoảng 1-2 triệu",
+    "có hỗ trợ 24/7 không",
+    "1.5 triệu",
+    "lần thứ 2",
+    "mùng 5 Tết",
+    "cuối tuần"
+  ])("không coi là ngày: %s", (text) => {
+    expect(parseTravelDate(text, TODAY)).toEqual({ status: "none" });
+  });
 });

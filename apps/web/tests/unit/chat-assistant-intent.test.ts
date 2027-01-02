@@ -113,4 +113,87 @@ describe("chat-assistant-intent", () => {
     expect(ask("Tôi muốn tra cứu mã đặt chỗ")).toEqual({ kind: "booking", code: null });
     expect(ask("VN 5201")).toEqual({ kind: "flight-status", code: "VN5201" });
   });
+
+  it.each(["MRV5JD ạ", "Đây MRV5JD", "của tôi là MRV5JD", "check MRV5JD", "Xem giúp mình MRVQJD"])(
+    "nhận mã đặt chỗ trong câu ngắn: %s",
+    (text) => {
+      expect(ask(text)).toEqual({ kind: "booking", code: text.match(/MRV\wJD/)?.[0] });
+    }
+  );
+
+  it("nhận mã khi trợ lý vừa hỏi mã đặt chỗ", () => {
+    const slots: FlightSlots = { ...EMPTY_FLIGHT_SLOTS, awaiting: "booking" };
+    for (const text of ["MRVQJD ạ", "mrvqjd"]) {
+      expect(ask(text, slots)).toEqual({ kind: "booking", code: "MRVQJD" });
+    }
+    expect(ask("SALE50 dùng sao", slots).kind).toBe("none");
+    expect(ask("Huế", slots).kind).toBe("none");
+  });
+
+  it.each([
+    "Hành lý chuyến VN5201 được mấy kg?",
+    "Tôi muốn hoàn vé chuyến VN5201",
+    "Đổi vé chuyến VN5201 mất phí không?",
+    "Hóa đơn chuyến AT02270103",
+    "Trả vé Sài Gòn Hà Nội",
+    "Chuyến Sài Gòn Hà Nội bị delay có được đền bù không?",
+    "Vé Sài Gòn Hà Nội chưa nhận được thì làm sao?",
+    "Vé đi Hà Nội được mang bao nhiêu kg",
+    "Trẻ em bay đi Hà Nội cần giấy khai sinh không?",
+    "Gợi ý lịch trình từ Hà Nội đi Đà Nẵng 3 ngày 2 đêm",
+    "Gợi ý du lịch từ Sài Gòn đi Phú Quốc cho gia đình",
+    "Từ TP.HCM đi Nha Trang chơi gì 3 ngày?",
+    "Lịch trình Huế Đà Nẵng 4 ngày 3 đêm"
+  ])("để FAQ hoặc AI trả lời: %s", (text) => {
+    expect(ask(text).kind).toBe("none");
+  });
+
+  it.each(["Chuyến VN5201 bị hủy à?", "VN5201 có đổi giờ không?", "VN5201 delay không"])(
+    "vẫn tra tình trạng chuyến: %s",
+    (text) => {
+      expect(ask(text).kind).toBe("flight-status");
+    }
+  );
+
+  it("vẫn tìm vé khi câu có trẻ em hoặc số ngày", () => {
+    expect(ask("Vé cho 2 người lớn 1 trẻ em đi Hà Nội").kind).toBe("flight-search");
+    expect(ask("Mua vé Sài Gòn đi Đà Nẵng 3 ngày 2 đêm").kind).toBe("flight-search");
+  });
+
+  it("hỏi lại khi chưa đọc được ngày", () => {
+    const slots = askForSlots("SGN đi HAN");
+    for (const text of ["cuối tuần", "tuần sau", "3-4 người"]) {
+      expect(ask(text, slots)).toMatchObject({
+        kind: "flight-search",
+        problem: "unclear-date",
+        slots: { awaiting: "date" }
+      });
+    }
+    expect(ask("cảm ơn bạn", slots).kind).toBe("none");
+  });
+
+  it("giữ đúng chiều bay trong câu nói tiếp", () => {
+    const waiting = askForSlots("vé đi Hà Nội");
+    for (const text of ["à nhầm đi Đà Nẵng", "tôi muốn đến Đà Nẵng"]) {
+      expect(askForSlots(text, waiting)).toMatchObject({
+        from: null,
+        to: { code: "DAD" },
+        awaiting: "from"
+      });
+    }
+    expect(askForSlots("đi từ Huế", waiting)).toMatchObject({ from: { code: "HUI" } });
+
+    const done = askForSlots("SGN HAN 5/1");
+    for (const text of ["vé về 10/1", "về ngày 10/1"]) {
+      expect(askForSlots(text, done)).toMatchObject({
+        from: { code: "HAN" },
+        to: { code: "SGN" },
+        date: "2027-01-10"
+      });
+    }
+    expect(ask("Sài Gòn đi Hà Nội 10/1 về 15/1")).toMatchObject({
+      hasReturn: true,
+      slots: { from: { code: "SGN" }, date: "2027-01-10" }
+    });
+  });
 });

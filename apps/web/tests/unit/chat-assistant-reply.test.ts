@@ -256,4 +256,33 @@ describe("chat-assistant-reply", () => {
     expect(hrefs(result.actions)).toEqual(["tel:19006868", "mailto:support@vietnam-airlines.vn"]);
     expect(result.slots).toEqual(ready);
   });
+
+  it("nhớ là đang chờ mã đặt chỗ", async () => {
+    expect((await lookUp(null, null)).slots.awaiting).toBe("booking");
+    const waiting: FlightSlots = { ...ready, awaiting: "booking" };
+    const result = await buildAssistantReply(
+      { kind: "booking", code: "MRV5JD" },
+      { slots: waiting, session: null }
+    );
+    expect(result.slots).toEqual(ready);
+  });
+
+  it("nói rõ chỉ xem được chiều đi và hỏi lại ngày chưa rõ", async () => {
+    api.fetchFlightSearch.mockResolvedValue({ outboundFlights: [flight(1)] });
+    const result = await buildAssistantReply(
+      { kind: "flight-search", slots: ready, problem: null, hasReturn: true },
+      { slots: EMPTY_FLIGHT_SLOTS, session: null }
+    );
+    expect(result.reply).toContain("mới xem chiều đi");
+
+    const unclear = await buildAssistantReply(
+      {
+        kind: "flight-search",
+        slots: { ...ready, date: null, awaiting: "date" },
+        problem: "unclear-date"
+      },
+      { slots: EMPTY_FLIGHT_SLOTS, session: null }
+    );
+    expect(unclear.reply).toContain("chưa rõ ngày");
+  });
 });
