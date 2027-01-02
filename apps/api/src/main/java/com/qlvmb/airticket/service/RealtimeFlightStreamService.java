@@ -26,6 +26,9 @@ public class RealtimeFlightStreamService {
   return stream;
  }
  public void pushPrivate(String email,Long id){broadcast(members,email.toLowerCase(Locale.ROOT),"notification",String.valueOf(id));}
+ // Chỉ gửi mã cuộc trò chuyện và loại sự kiện, không gửi nội dung tin nhắn.
+ public void pushSupportChat(String email,Long conversationId,String kind){broadcast(members,email.toLowerCase(Locale.ROOT),"support-chat",
+  "{\"conversationId\":"+conversationId+",\"kind\":\""+kind+"\"}");}
  public void pushFlight(String flightCode,String payload){broadcast(publicFlights,flightCode.toUpperCase(Locale.ROOT),"flight-change",payload);}
  private void broadcast(ConcurrentHashMap<String,Set<SseEmitter>> registry,String key,String event,String payload){
   for(var emitter:registry.getOrDefault(key,Set.of()))try{emitter.send(SseEmitter.event().name(event).data(payload));}
