@@ -13,12 +13,16 @@ import com.qlvmb.airticket.domain.dto.NotificationOutboxResponse;
 import com.qlvmb.airticket.domain.entity.AirportEntity;
 import com.qlvmb.airticket.domain.entity.BookingContactEntity;
 import com.qlvmb.airticket.domain.entity.BookingEntity;
+import com.qlvmb.airticket.domain.entity.BookingPassengerEntity;
+import com.qlvmb.airticket.domain.entity.BookingSegmentEntity;
 import com.qlvmb.airticket.domain.entity.FlightEntity;
+import com.qlvmb.airticket.domain.entity.FlightFareInventoryEntity;
 import com.qlvmb.airticket.domain.entity.NotificationOutboxEntity;
 import com.qlvmb.airticket.exception.NotFoundException;
 import com.qlvmb.airticket.repository.NotificationOutboxRepository;
 import com.qlvmb.airticket.security.AuthenticatedUser;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -88,9 +92,16 @@ class NotificationOutboxServiceTest {
     when(notificationOutboxRepository.save(any(NotificationOutboxEntity.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    NotificationOutboxResponse response = notificationOutboxService.createAndSendTicketEmail(
-        createBooking("QC5004", "quanpm2006git@gmail.com")
-    );
+    BookingEntity booking = createBooking("QC5004", "quanpm2006git@gmail.com");
+    OffsetDateTime createdAt = OffsetDateTime.parse("2026-05-17T14:00:00Z");
+    booking.addPassenger(BookingPassengerEntity.create(
+        booking, "Nguyễn Minh Anh", "adult", LocalDate.of(1995, 5, 12), "CCCD", "079195001234", createdAt));
+    booking.addSegment(BookingSegmentEntity.create(
+        booking, mock(FlightFareInventoryEntity.class), "VN123", "TP Hồ Chí Minh", "Hà Nội", "SGN", "HAN",
+        OffsetDateTime.parse("2026-06-01T08:30:00Z"), OffsetDateTime.parse("2026-06-01T10:40:00Z"),
+        "pho_thong_tiet_kiem", "Phổ thông tiết kiệm", 1490000L, 1, 1490000L, createdAt));
+
+    NotificationOutboxResponse response = notificationOutboxService.createAndSendTicketEmail(booking);
 
     verify(mailSender).send(messageCaptor.capture());
     assertThat(response.status()).isEqualTo(NotificationOutboxEntity.STATUS_SENT);
@@ -99,6 +110,10 @@ class NotificationOutboxServiceTest {
     assertThat(messageCaptor.getValue().getText())
         .contains("Chúng tôi xác nhận mã đặt chỗ QC5004 đã thanh toán thành công")
         .contains("Vui lòng lưu lại email này để xuất trình khi cần tra cứu")
+        .contains("- Nguyễn Minh Anh (Người lớn)")
+        .contains("khởi hành 15:30 01/06/2026")
+        .contains("1.490.000")
+        .doesNotContain("adult", "VND", "2026-06-01T")
         .contains("Trân trọng,")
         .contains("Vietnam Airlines");
   }
@@ -128,6 +143,7 @@ class NotificationOutboxServiceTest {
     assertThat(messageCaptor.getValue().getText())
         .contains("Chúng tôi rất tiếc phải thông báo chuyến bay VN123")
         .contains("Chuyến bay được điều chỉnh do yêu cầu vận hành.")
+        .contains("Giờ khởi hành dự kiến: 15:30 01/06/2026")
         .contains("Trân trọng,")
         .contains("Vietnam Airlines");
   }
