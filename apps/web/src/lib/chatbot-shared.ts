@@ -7,6 +7,32 @@ export interface ChatbotAction {
   label: string;
 }
 
+/** Nút gửi sẵn một câu vào khung chat. */
+export interface ChatPromptAction {
+  label: string;
+  prompt: string;
+}
+
+export type ChatWidgetAction = ChatbotAction | ChatPromptAction;
+
+export interface ChatFlightCard {
+  arrivalTime: string;
+  code: string;
+  departureTime: string;
+  flightId: number;
+  /** null khi chuyến đã hết chỗ. */
+  href: string | null;
+  price: number;
+  seatsLeft: number;
+}
+
+export interface ChatBookingCard {
+  code: string;
+  segments: { code: string; departureLabel: string; route: string }[];
+  statusLabel: string;
+  totalAmount: number;
+}
+
 export interface ChatbotApiMessage {
   content: string;
   role: ChatAuthor;
