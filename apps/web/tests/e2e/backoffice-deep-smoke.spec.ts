@@ -198,6 +198,7 @@ test("backoffice finance duyệt rồi ẩn yêu cầu hoàn vé", async ({ page
 
   const row = page.locator("tr", { hasText: "A6C2P1" });
   await expect(row).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
   await row.locator(".finance-approve-button").click();
   await expect(row).toContainText("Đã duyệt");
 
@@ -437,6 +438,17 @@ test("backoffice sales tạo booking hộ rồi xuất vé", async ({ page }) =>
     });
 
   const row = page.locator("tr", { hasText: "A6C2P1" });
+  // Đặt chỗ chưa thanh toán: bấm Hủy thì chưa xuất vé, đồng ý mới xuất.
+  let issueMessage = "";
+  page.once("dialog", async (dialog) => {
+    issueMessage = dialog.message();
+    await dialog.dismiss();
+  });
+  await row.getByRole("button", { name: "Xuất vé hộ" }).click();
+  await expect.poll(() => issueMessage).toMatch(/A6C2P1.*chưa thanh toán/);
+  await expect(row).not.toContainText("Đã xuất vé");
+  await expect(row.getByRole("button", { name: "Xuất vé hộ" })).toBeEnabled();
+  page.once("dialog", (dialog) => dialog.accept());
   await row.getByRole("button", { name: "Xuất vé hộ" }).click();
   await expect(row).toContainText("Đã xuất vé");
   await expect(row.getByRole("button", { name: "Xuất vé hộ" })).toHaveCount(0);
@@ -823,6 +835,7 @@ test("backoffice admin cập nhật role, trạng thái và xóa nhật ký", as
   await expect(row).toContainText("Chăm sóc khách hàng");
 
   await row.locator("select").nth(1).selectOption("locked");
+  page.once("dialog", (dialog) => dialog.accept());
   await row.getByRole("button", { name: "Lưu trạng thái cho tài khoản Điều hành A" }).click();
   await expect(row).toContainText("Đã khóa");
   await expect(

@@ -83,10 +83,22 @@ export function BackofficeFinancePageClient() {
     }
   }
 
-  async function handleAction(refundRequestId: number, action: "approve" | "reject") {
+  async function handleAction(refund: BackofficeRefundItem, action: "approve" | "reject") {
     if (!accessToken || pendingActionId !== null) {
       return;
     }
+
+    // Không tự hoàn tác được trên giao diện nên phải hỏi lại trước khi gửi.
+    const shouldContinue = window.confirm(
+      action === "approve"
+        ? `Duyệt hoàn ${formatCurrency(refund.refundAmount)} cho đặt chỗ ${refund.bookingCode} (${refund.contactName})? Vé trong yêu cầu sẽ bị hủy và ghế được mở bán lại.`
+        : `Từ chối yêu cầu hoàn vé của đặt chỗ ${refund.bookingCode} (${refund.contactName})?`
+    );
+    if (!shouldContinue) {
+      return;
+    }
+
+    const refundRequestId = refund.id;
 
     setPendingActionId(refundRequestId);
 
@@ -156,7 +168,7 @@ export function BackofficeFinancePageClient() {
           <div className="finance-table-head">
             <div>
               <span className="section-eyebrow">Danh sách hoàn vé</span>
-              <h3>Tất cả yêu cầu đang chờ xử lý</h3>
+              <h3>Tất cả yêu cầu hoàn vé</h3>
               <p>Danh sách hiển thị các yêu cầu hoàn vé cần kiểm tra và phê duyệt.</p>
             </div>
             <button
@@ -218,7 +230,7 @@ export function BackofficeFinancePageClient() {
                                 type="button"
                                 className="button button-primary finance-approve-button"
                                 disabled={isWorking || pendingActionId !== null}
-                                onClick={() => void handleAction(refund.id, "approve")}
+                                onClick={() => void handleAction(refund, "approve")}
                               >
                                 {isWorking ? "Đang xử lý..." : "Duyệt hoàn tiền"}
                               </button>
@@ -226,7 +238,7 @@ export function BackofficeFinancePageClient() {
                                 type="button"
                                 className="button button-secondary finance-reject-button"
                                 disabled={isWorking || pendingActionId !== null}
-                                onClick={() => void handleAction(refund.id, "reject")}
+                                onClick={() => void handleAction(refund, "reject")}
                               >
                                 Từ chối
                               </button>
