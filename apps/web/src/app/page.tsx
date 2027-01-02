@@ -3,6 +3,7 @@ import Image from "next/image";
 
 import { FlightSearchPanel } from "@/components/flight-search-panel";
 import { JourneyPhoneVideo } from "@/components/journey-phone-video";
+import { PublishedContentSection } from "@/components/published-content-section";
 import { SectionHeading } from "@/components/section-heading";
 import {
   destinations,
@@ -258,6 +259,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <PublishedContentSection />
 
       <section className="section home-latest-articles-section">
         <div className="container">

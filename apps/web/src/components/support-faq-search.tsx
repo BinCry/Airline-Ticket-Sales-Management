@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { fetchPublishedContent } from "@/lib/public-cms-api";
 import type { FaqEntry } from "@/lib/public-content";
 import {
   findMatchingFaqs,
@@ -18,10 +19,25 @@ function getFaqId(faq: FaqEntry) {
   return `faq-${normalizeSupportText(faq.question).replace(/\s+/g, "-").slice(0, 64)}`;
 }
 
-export function SupportFaqSearch({ categories, faqs }: SupportFaqSearchProps) {
+export function SupportFaqSearch({ categories, faqs: builtInFaqs }: SupportFaqSearchProps) {
+  const [publishedFaqs, setPublishedFaqs] = useState<FaqEntry[]>([]);
+  const faqs = useMemo(() => [...builtInFaqs, ...publishedFaqs], [builtInFaqs, publishedFaqs]);
   const [selectedCategory, setSelectedCategory] = useState(categories[0] ?? "Tất cả");
   const [query, setQuery] = useState("");
   const [openQuestion, setOpenQuestion] = useState<string | null>(faqs[0]?.question ?? null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // Câu hỏi do nhân viên phát hành được nối sau danh sách có sẵn; lỗi tải thì giữ danh sách có sẵn.
+    fetchPublishedContent(controller.signal)
+      .then(({ faqCards }) => {
+        setPublishedFaqs(faqCards.flatMap((card) => card.summary && !builtInFaqs.some((faq) => faq.question === card.title)
+          ? [{ question: card.title, answer: card.summary, category: card.category ?? "Khác", keywords: [] }]
+          : []));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [builtInFaqs]);
 
   const filteredFaqs = useMemo(() => {
     const categoryFaqs = faqs.filter((faq) => {
