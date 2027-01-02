@@ -20,6 +20,8 @@ export type ParsedDate =
 export interface ChatToken {
   raw: string;
   plain: string;
+  /** Các ký tự nằm giữa từ trước và từ này. */
+  before: string;
 }
 
 // Lấy theo các sân bay đã khai báo trong migration. Thêm sân bay mới thì bổ sung tại đây.
@@ -72,10 +74,10 @@ function normalizeWord(value: string): string {
 }
 
 export function tokenizeChatText(text: string): ChatToken[] {
-  return Array.from(text.normalize("NFC").matchAll(/[\p{L}\p{N}]+/gu), ([raw]) => ({
-    raw,
-    plain: removeMarks(normalizeWord(raw))
-  }));
+  return Array.from(
+    text.normalize("NFC").matchAll(/([^\p{L}\p{N}]*)([\p{L}\p{N}]+)/gu),
+    ([, before, raw]) => ({ raw, before, plain: removeMarks(normalizeWord(raw)) })
+  );
 }
 
 // Từ gõ không dấu so theo dạng không dấu; từ có dấu phải trùng cả dấu ("vịnh" khác "Vinh").
