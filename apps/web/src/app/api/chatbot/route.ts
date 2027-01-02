@@ -4,6 +4,7 @@ import { buildSupportReply } from "@/lib/chatbot-support";
 import { buildTravelReply } from "@/lib/chatbot-travel";
 import {
   looksLikeWeatherQuestion,
+  redactBookingCodes,
   type ChatMode,
   type ChatbotApiMessage,
   type ChatbotApiRequest,
@@ -41,7 +42,7 @@ function sanitizeMessages(value: unknown): ChatbotApiMessage[] {
       }
 
       return {
-        content: content.slice(0, 4000),
+        content: redactBookingCodes(content.slice(0, 4000)),
         role
       };
     })

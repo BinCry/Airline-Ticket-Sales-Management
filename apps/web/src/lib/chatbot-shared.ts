@@ -1,3 +1,5 @@
+import { findFlightCode } from "@/lib/chat-assistant-parse";
+
 export type ChatMode = "support" | "travel";
 
 export type ChatAuthor = "user" | "assistant";
@@ -64,6 +66,13 @@ export function looksLikeWeatherQuestion(message: string): boolean {
   const lowered = message.normalize("NFC").toLocaleLowerCase("vi-VN");
 
   return weatherCues.some((cue) => lowered.includes(cue));
+}
+
+// Mã đặt chỗ gồm 6 chữ và số; mã chuyến bay dạng này vẫn được giữ.
+export function redactBookingCodes(text: string): string {
+  return text.replace(/(?<![\p{L}\p{N}])[A-Za-z0-9]{6}(?![\p{L}\p{N}])/gu, (word) =>
+    /[A-Za-z]/.test(word) && /\d/.test(word) && !findFlightCode(word) ? "[mã đặt chỗ]" : word
+  );
 }
 
 export const chatbotModeOrder: ChatMode[] = ["support", "travel"];
