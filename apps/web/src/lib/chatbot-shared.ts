@@ -22,6 +22,24 @@ export interface ChatbotApiResponse {
   reply: string;
 }
 
+const weatherCues = [
+  "thời tiết",
+  "thoi tiet",
+  "nhiệt độ",
+  "nhiet do",
+  "độ ẩm",
+  "do am",
+  "sức gió",
+  "suc gio"
+];
+
+// Chỉ nhận cụm rõ nghĩa; từ đơn "gio" trùng với "giờ" nên không dùng.
+export function looksLikeWeatherQuestion(message: string): boolean {
+  const lowered = message.normalize("NFC").toLocaleLowerCase("vi-VN");
+
+  return weatherCues.some((cue) => lowered.includes(cue));
+}
+
 export const chatbotModeOrder: ChatMode[] = ["support", "travel"];
 
 export const chatbotModeConfig = {

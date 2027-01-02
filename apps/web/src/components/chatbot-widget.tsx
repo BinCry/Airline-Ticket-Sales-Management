@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   chatbotModeConfig,
   chatbotModeOrder,
+  looksLikeWeatherQuestion,
   type ChatAuthor,
   type ChatMode,
   type ChatbotAction,
@@ -38,24 +39,8 @@ function createInitialMessages(mode: ChatMode) {
   return [createMessage("assistant", chatbotModeConfig[mode].welcome)];
 }
 
-function looksLikeWeatherRequest(content: string) {
-  const lowered = content.toLocaleLowerCase("vi-VN");
-  const weatherCues = [
-    "thời tiết",
-    "thoi tiet",
-    "nhiệt độ",
-    "nhiet do",
-    "độ ẩm",
-    "do am",
-    "gió",
-    "gio"
-  ];
-
-  return weatherCues.some((weatherCue) => lowered.includes(weatherCue));
-}
-
 export function buildPendingLabel(mode: ChatMode, content: string) {
-  if (looksLikeWeatherRequest(content)) {
+  if (looksLikeWeatherQuestion(content)) {
     return "AI đang kiểm tra thời tiết...";
   }
 
@@ -67,7 +52,7 @@ export function resolveRequestMode(mode: ChatMode, content: string): ChatMode {
     return mode;
   }
 
-  return looksLikeWeatherRequest(content) ? "travel" : mode;
+  return looksLikeWeatherQuestion(content) ? "travel" : mode;
 }
 
 function buildFallbackErrorMessage(mode: ChatMode) {
