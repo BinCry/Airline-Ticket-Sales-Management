@@ -94,7 +94,9 @@ async function moChat(page: Page, duongDan = "/support") {
   await page.goto(duongDan);
   const nut = page.locator(".chatbot-button");
   await expect(async () => {
-    await nut.click();
+    if (await nut.isVisible()) {
+      await nut.click({ timeout: 2000 });
+    }
     await expect(page.locator("#chatbot-panel")).toBeVisible({ timeout: 500 });
   }).toPass();
 }
@@ -311,6 +313,11 @@ for (const viewport of [
     }
 
     await kiemTraKhung();
+    // Chat đang mở thì nút ẩn đi và khung nằm sát góc dưới bên phải.
+    await expect(page.locator(".chatbot-button")).toBeHidden();
+    const goc = (await page.locator("#chatbot-panel").boundingBox())!;
+    expect(viewport.width - goc.x - goc.width).toBeLessThanOrEqual(20);
+    expect(viewport.height - goc.y - goc.height).toBeLessThanOrEqual(20);
     await hoi(page, "SGN đi HAN ngày mai");
     await expect(page.locator(".chat-flight-card")).toHaveCount(2);
     expect((await page.locator(".chatbot-conversation").boundingBox())!.height).toBeGreaterThanOrEqual(100);
