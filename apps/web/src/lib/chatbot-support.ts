@@ -655,7 +655,7 @@ const supportKnowledge: SupportKnowledgeItem[] = [
     priority: 4,
     title: "Gợi ý du lịch",
     reply:
-      "Nội dung này hợp với chế độ gợi ý du lịch hơn. Bạn hãy chuyển sang tab gợi ý du lịch rồi nói rõ ngân sách, số ngày và điểm khởi hành để mình đề xuất điểm đến sát nhu cầu hơn."
+      "Nội dung này hợp với chế độ gợi ý du lịch hơn. Bạn hãy chuyển sang tab Du lịch rồi nói rõ ngân sách, số ngày và điểm khởi hành để mình đề xuất điểm đến sát nhu cầu hơn."
   }
 ];
 

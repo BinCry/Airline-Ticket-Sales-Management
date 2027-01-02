@@ -82,9 +82,10 @@ export const chatbotModeConfig = {
     description: "Tra cứu nhanh các luồng khách hàng: tìm chuyến, đặt vé, thanh toán, OTP, hoàn vé, check-in và tài khoản",
     emptyLabel:
       "Bạn có thể hỏi về tìm chuyến, đặt vé, thanh toán, OTP tra cứu, hoàn vé, voucher, email vé, check-in, hạng vé hoặc tài khoản.",
-    label: "Hỗ trợ khách hàng",
+    label: "Hỗ trợ",
     placeholder: "Ví dụ: Tôi cần tra cứu OTP đặt chỗ",
     prompts: [
+      "Tìm chuyến từ Sài Gòn đi Hà Nội ngày mai",
       "Tôi muốn tra cứu mã đặt chỗ",
       "Tôi cần thanh toán lại",
       "Tôi muốn hoàn vé hoặc đổi ngày bay",
@@ -98,7 +99,7 @@ export const chatbotModeConfig = {
     description: "Gợi ý điểm đến, lịch trình và ý tưởng nghỉ ngơi theo nhu cầu của bạn",
     emptyLabel:
       "Hãy nói điểm đi, ngân sách, số ngày hoặc kiểu trải nghiệm bạn muốn để mình gợi ý sát hơn.",
-    label: "Gợi ý du lịch",
+    label: "Du lịch",
     placeholder: "Ví dụ: Đi biển 3N2Đ từ TP.HCM",
     prompts: [
       "Gợi ý đi biển 3 ngày 2 đêm từ TP.HCM",

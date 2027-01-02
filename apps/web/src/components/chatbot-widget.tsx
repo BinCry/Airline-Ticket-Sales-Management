@@ -2,41 +2,82 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ChatMessageView } from "@/components/chat-message-view";
+import { AUTH_SESSION_UPDATED_EVENT, loadActiveAuthSession } from "@/lib/auth-session";
+import {
+  EMPTY_FLIGHT_SLOTS,
+  resolveChatIntent,
+  type ChatIntent,
+  type FlightSlots
+} from "@/lib/chat-assistant-intent";
+import { buildAssistantReply } from "@/lib/chat-assistant-reply";
+import {
+  clearConversation,
+  loadConversation,
+  saveConversation,
+  type StoredChatMessage
+} from "@/lib/chat-assistant-storage";
 import {
   chatbotModeConfig,
   chatbotModeOrder,
   looksLikeWeatherQuestion,
   type ChatAuthor,
   type ChatMode,
-  type ChatbotAction,
+  type ChatbotApiMessage,
   type ChatbotApiResponse
 } from "@/lib/chatbot-shared";
-
-interface WidgetMessage {
-  actions?: ChatbotAction[];
-  content: string;
-  id: string;
-  pending?: boolean;
-  role: ChatAuthor;
-}
+import { getVietnamTodayIso } from "@/lib/public-flight-date";
 
 function createMessage(
   role: ChatAuthor,
   content: string,
-  actions?: ChatbotAction[],
-  pending = false
-): WidgetMessage {
+  extra: Omit<StoredChatMessage, "content" | "id" | "role"> = {}
+): StoredChatMessage {
   return {
-    actions,
+    ...extra,
     content,
     id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    pending,
     role
   };
 }
 
 function createInitialMessages(mode: ChatMode) {
   return [createMessage("assistant", chatbotModeConfig[mode].welcome)];
+}
+
+function createInitialMessagesByMode(): Record<ChatMode, StoredChatMessage[]> {
+  return {
+    support: createInitialMessages("support"),
+    travel: createInitialMessages("travel")
+  };
+}
+
+const emptySlotsByMode: Record<ChatMode, FlightSlots> = {
+  support: EMPTY_FLIGHT_SLOTS,
+  travel: EMPTY_FLIGHT_SLOTS
+};
+
+const assistantPendingLabels: Record<Exclude<ChatIntent["kind"], "none">, string> = {
+  "flight-search": "Đang tìm chuyến bay...",
+  "flight-status": "Đang xem tình trạng chuyến...",
+  booking: "Đang xem đặt chỗ...",
+  staff: "Đang tìm cách liên hệ..."
+};
+
+// Trình duyệt chặn lưu trữ có thể báo lỗi ngay khi đọc thuộc tính này.
+function getSessionStorage(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+// Câu hỏi về đặt chỗ và câu trả lời của nó chỉ ở trong trình duyệt của khách.
+export function buildOutboundMessages(messages: StoredChatMessage[]): ChatbotApiMessage[] {
+  return messages
+    .filter((message) => !message.isPrivate && !message.pending)
+    .map(({ content, role }) => ({ content, role }));
 }
 
 export function buildPendingLabel(mode: ChatMode, content: string) {
@@ -147,14 +188,65 @@ export function ChatbotWidget() {
     support: false,
     travel: false
   });
-  const [messagesByMode, setMessagesByMode] = useState<Record<ChatMode, WidgetMessage[]>>({
-    support: createInitialMessages("support"),
-    travel: createInitialMessages("travel")
-  });
+  const [messagesByMode, setMessagesByMode] = useState(createInitialMessagesByMode);
+  const [slotsByMode, setSlotsByMode] = useState(emptySlotsByMode);
+  // undefined: chưa đọc nội dung đã lưu. null: khách chưa đăng nhập.
+  const [userId, setUserId] = useState<number | null | undefined>(undefined);
+  const userIdRef = useRef<number | null>(null);
+  const conversationVersionRef = useRef(0);
   const conversationRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const hasOpenedRef = useRef(false);
+
+  useEffect(() => {
+    const readUserId = () => loadActiveAuthSession()?.user.id ?? null;
+    const currentUserId = readUserId();
+    const stored = loadConversation(getSessionStorage(), currentUserId);
+
+    if (stored) {
+      setMessagesByMode(stored.messagesByMode);
+      setSlotsByMode(stored.slotsByMode);
+    }
+    userIdRef.current = currentUserId;
+    setUserId(currentUserId);
+
+    function handleSessionChange() {
+      const previousUserId = userIdRef.current;
+      const nextUserId = readUserId();
+
+      if (previousUserId === nextUserId) {
+        return;
+      }
+
+      userIdRef.current = nextUserId;
+      setUserId(nextUserId);
+
+      // Khách vừa đăng nhập thì giữ nội dung; đăng xuất hoặc đổi tài khoản thì xóa.
+      if (previousUserId !== null) {
+        conversationVersionRef.current += 1;
+        clearConversation(getSessionStorage());
+        setMessagesByMode(createInitialMessagesByMode());
+        setSlotsByMode(emptySlotsByMode);
+        setDraftByMode({ support: "", travel: "" });
+        setErrorByMode({ support: "", travel: "" });
+        setIsPendingByMode({ support: false, travel: false });
+      }
+    }
+
+    window.addEventListener(AUTH_SESSION_UPDATED_EVENT, handleSessionChange);
+    window.addEventListener("storage", handleSessionChange);
+    return () => {
+      window.removeEventListener(AUTH_SESSION_UPDATED_EVENT, handleSessionChange);
+      window.removeEventListener("storage", handleSessionChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (userId !== undefined) {
+      saveConversation(getSessionStorage(), userId, { messagesByMode, slotsByMode });
+    }
+  }, [messagesByMode, slotsByMode, userId]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia("(max-width: 820px)");
@@ -254,15 +346,29 @@ export function ChatbotWidget() {
     }
 
     const currentMode = activeMode;
+    const session = loadActiveAuthSession();
+    const conversationVersion = conversationVersionRef.current;
+    const intent = resolveChatIntent(content, slotsByMode[currentMode], getVietnamTodayIso());
     const requestMode = resolveRequestMode(currentMode, content);
-    const userMessage = createMessage("user", content);
+    const isPrivate = intent.kind === "booking";
+    const userMessage = createMessage("user", content, { isPrivate });
     const pendingMessage = createMessage(
       "assistant",
-      buildPendingLabel(requestMode, content),
-      undefined,
-      true
+      intent.kind === "none"
+        ? buildPendingLabel(requestMode, content)
+        : assistantPendingLabels[intent.kind],
+      { pending: true }
     );
     const outboundMessages = [...messagesByMode[currentMode], userMessage];
+
+    function replacePendingMessage(message: StoredChatMessage) {
+      setMessagesByMode((previousState) => ({
+        ...previousState,
+        [currentMode]: previousState[currentMode].map((item) =>
+          item.id === pendingMessage.id ? message : item
+        )
+      }));
+    }
 
     setMessagesByMode((previousState) => ({
       ...previousState,
@@ -281,13 +387,26 @@ export function ChatbotWidget() {
       [currentMode]: true
     }));
 
+    // Người dùng đã đổi thì câu trả lời này thuộc về người trước, phải bỏ.
+    const isStale = () => conversationVersion !== conversationVersionRef.current;
+
     try {
+      if (intent.kind !== "none") {
+        const { reply, slots, ...extra } = await buildAssistantReply(intent, {
+          session,
+          slots: slotsByMode[currentMode]
+        });
+
+        if (!isStale()) {
+          setSlotsByMode((previousState) => ({ ...previousState, [currentMode]: slots }));
+          replacePendingMessage(createMessage("assistant", reply, extra));
+        }
+        return;
+      }
+
       const response = await fetch("/api/chatbot", {
         body: JSON.stringify({
-          messages: outboundMessages.map((message) => ({
-            content: message.content,
-            role: message.role
-          })),
+          messages: buildOutboundMessages(outboundMessages),
           mode: requestMode
         }),
         headers: {
@@ -302,35 +421,38 @@ export function ChatbotWidget() {
         throw new Error("Không nhận được phản hồi hợp lệ từ chatbot.");
       }
 
-      setMessagesByMode((previousState) => ({
-        ...previousState,
-        [currentMode]: previousState[currentMode].map((message) =>
-          message.id === pendingMessage.id
-            ? createMessage("assistant", data.reply, data.actions)
-            : message
-        )
-      }));
+      if (!isStale()) {
+        replacePendingMessage(createMessage("assistant", data.reply, { actions: data.actions }));
+      }
     } catch {
+      if (isStale()) {
+        return;
+      }
+
       setErrorByMode((previousState) => ({
         ...previousState,
         [currentMode]:
           currentMode === "travel"
-            ? "Gemini đang bận hoặc chưa phản hồi. Mình đã chuyển sang lời nhắc dự phòng nếu có thể."
+            ? "Gợi ý du lịch đang chậm. Bạn thử lại sau ít phút nhé."
             : "Mình chưa xử lý được yêu cầu hỗ trợ này. Bạn thử hỏi lại ngắn gọn hơn nhé."
       }));
-      setMessagesByMode((previousState) => ({
-        ...previousState,
-        [currentMode]: previousState[currentMode].map((message) =>
-          message.id === pendingMessage.id
-            ? createMessage("assistant", buildFallbackErrorMessage(currentMode))
-            : message
-        )
-      }));
+      replacePendingMessage(
+        createMessage("assistant", buildFallbackErrorMessage(currentMode), { isPrivate })
+      );
     } finally {
-      setIsPendingByMode((previousState) => ({
-        ...previousState,
-        [currentMode]: false
-      }));
+      if (!isStale()) {
+        setIsPendingByMode((previousState) => ({
+          ...previousState,
+          [currentMode]: false
+        }));
+      }
+    }
+  }
+
+  // Trên màn hình nhỏ, khung chat che trang vừa mở.
+  function closeOnSmallScreen() {
+    if (window.matchMedia("(max-width: 820px)").matches) {
+      setIsOpen(false);
     }
   }
 
@@ -338,6 +460,10 @@ export function ChatbotWidget() {
     setMessagesByMode((previousState) => ({
       ...previousState,
       [mode]: createInitialMessages(mode)
+    }));
+    setSlotsByMode((previousState) => ({
+      ...previousState,
+      [mode]: EMPTY_FLIGHT_SLOTS
     }));
     setDraftByMode((previousState) => ({
       ...previousState,
@@ -419,37 +545,13 @@ export function ChatbotWidget() {
               aria-label="Nội dung cuộc trò chuyện"
             >
               {activeMessages.map((message) => (
-                <div
+                <ChatMessageView
                   key={message.id}
-                  data-chat-role={message.role}
-                  className={`chat-message ${
-                    message.role === "assistant"
-                      ? "chat-message-bot"
-                      : "chat-message-user"
-                  }${message.pending ? " chat-message-pending" : ""}`}
-                >
-                  {message.pending ? (
-                    <div className="chat-typing-dots" aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
-                    </div>
-                  ) : null}
-                  <p>{message.content}</p>
-                  {message.actions && message.actions.length > 0 && !message.pending ? (
-                    <div className="chat-message-actions">
-                      {message.actions.map((action) => (
-                        <a
-                          key={`${message.id}-${action.href}`}
-                          href={action.href}
-                          className="chat-message-action"
-                        >
-                          {action.label}
-                        </a>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
+                  disabled={isPending}
+                  message={message}
+                  onNavigate={closeOnSmallScreen}
+                  onPrompt={(prompt) => void submitMessage(prompt)}
+                />
               ))}
             </div>
             {showPromptGrid ? (

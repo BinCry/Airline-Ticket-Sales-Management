@@ -5564,8 +5564,10 @@ thead th {
 .chatbot-root .chat-message-action {
   display: inline-flex;
   align-items: center;
-  min-height: 34px;
-  padding: 0 12px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
   border-radius: 999px;
   background: rgba(46, 114, 185, 0.1);
   color: var(--chat-cool-strong);
@@ -5576,6 +5578,30 @@ thead th {
 .chatbot-root .chat-message-user .chat-message-action {
   background: rgba(241, 248, 255, 0.18);
   color: #eff9ff;
+}
+
+.chatbot-root .chat-flight-card,
+.chatbot-root .chat-booking-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--chat-cool-border);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--chat-cool-text);
+}
+
+.chatbot-root .chat-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.chatbot-root .chat-card-segment {
+  display: grid;
+  gap: 2px;
 }
 
 .chatbot-root .chatbot-starter-panel {
