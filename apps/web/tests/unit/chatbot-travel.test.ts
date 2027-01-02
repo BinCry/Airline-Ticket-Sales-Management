@@ -143,4 +143,46 @@ describe("chatbot-travel", () => {
     expect(payload.generationConfig).not.toHaveProperty("temperature");
     expect(payload.generationConfig).not.toHaveProperty("topP");
   });
+
+  it("chỉ chờ AI tổng cộng 6 giây dù có hai model", async () => {
+    vi.useFakeTimers();
+    try {
+      getGeminiModelMock.mockReturnValue("model-khac");
+      const fetchMock = vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () => reject(new Error("hết giờ")));
+          })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+      let reply = "";
+      void buildTravelReply([{ role: "user", content: "Gợi ý đi biển" }]).then((result) => {
+        reply = result.reply;
+      });
+      await vi.advanceTimersByTimeAsync(6000);
+
+      expect(reply).toContain("Bạn có thể thử các hướng sau");
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("không gửi mã đặt chỗ sang Gemini", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ candidates: [{ content: { parts: [{ text: "Gợi ý" }] } }] })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await buildTravelReply([{ role: "user", content: "Đơn MRV5JD, gợi ý đi chơi" }]);
+
+    const body = String(fetchMock.mock.calls[0][1].body);
+    vi.unstubAllGlobals();
+    expect(body).toContain("gợi ý đi chơi");
+    expect(body).not.toContain("MRV5JD");
+  });
 });

@@ -227,4 +227,19 @@ describe("chatbot-support", () => {
     expect(response.reply).toContain("quên mật khẩu");
     expect(response.actions?.map((action) => action.href)).toContain("/forgot-password");
   });
+
+  it.each(["Tôi muốn tra cứu mã đặt chỗ", "Làm sao tra cứu PNR và xem hành trình của tôi?"])(
+    "hướng dẫn tra đặt chỗ bằng email và OTP: %s",
+    (content) => {
+      const { reply } = buildSupportReply([{ role: "user", content }]);
+      expect(reply).toContain("email");
+      expect(reply).toContain("OTP");
+      expect(reply).not.toContain("họ tên");
+    }
+  );
+
+  it("hướng dẫn check-in bằng email và OTP", () => {
+    const { reply } = buildSupportReply([{ role: "user", content: "Check-in cần OTP hay lookup token để lấy boarding pass?" }]);
+    expect(reply).toContain("email liên hệ và mã OTP gửi tới email đó");
+  });
 });

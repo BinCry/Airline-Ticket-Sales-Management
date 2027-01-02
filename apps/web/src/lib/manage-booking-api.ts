@@ -62,12 +62,14 @@ function isManageBookingOverview(value: unknown): value is ManageBookingOverview
 export async function fetchManageBooking(
   bookingCode: string,
   accessToken?: string,
-  lookupToken?: string
+  lookupToken?: string,
+  options?: { showErrorToast?: boolean }
 ): Promise<ManageBookingOverview> {
   const payload = await requestApi<unknown>(
     `/api/bookings/manage/${encodeURIComponent(bookingCode.trim())}`,
     {
       accessToken,
+      showErrorToast: options?.showErrorToast,
       headers: lookupToken
         ? {
             [BOOKING_LOOKUP_TOKEN_HEADER]: lookupToken
