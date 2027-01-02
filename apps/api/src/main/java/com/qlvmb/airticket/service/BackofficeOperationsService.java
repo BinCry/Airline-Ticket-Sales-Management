@@ -424,7 +424,7 @@ public class BackofficeOperationsService {
     bookingService.requestRefund(
         booking.getBookingCode(),
         new RefundRequestCreateRequest(
-            "Chuyen bay " + cancelledFlight.getCode() + " da bi huy boi dieu hanh.",
+            "Chuyến bay " + cancelledFlight.getCode() + " đã bị hủy bởi điều hành.",
             affectedTicketNumbers
         )
     );

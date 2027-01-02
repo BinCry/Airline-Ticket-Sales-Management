@@ -145,6 +145,15 @@ export function BackofficeSalesPageClient() {
       return;
     }
 
+    const shouldIssue = window.confirm(
+      booking.paymentStatus === "paid"
+        ? `Xuất vé cho đặt chỗ ${booking.bookingCode}?`
+        : `Đặt chỗ ${booking.bookingCode} chưa thanh toán. Xuất vé hộ sẽ ghi nhận đã thu đủ ${formatCurrency(booking.priceSummary.totalAmount)}. Chỉ tiếp tục khi đã nhận tiền của khách.`
+    );
+    if (!shouldIssue) {
+      return;
+    }
+
     setPendingAction(`issue-${booking.bookingCode}`);
     setErrorMessage(null);
     try {

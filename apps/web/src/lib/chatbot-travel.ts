@@ -11,7 +11,11 @@ import { getVietnamTodayIso } from "@/lib/public-flight-date";
 import { destinations } from "@/lib/public-content";
 import { getGeminiApiKey, getGeminiModel } from "@/lib/server-env";
 
-import type { ChatbotAction, ChatbotApiMessage } from "@/lib/chatbot-shared";
+import {
+  redactBookingCodes,
+  type ChatbotAction,
+  type ChatbotApiMessage
+} from "@/lib/chatbot-shared";
 
 interface GeminiCandidatePart {
   text?: string;
@@ -32,7 +36,7 @@ interface TravelReply {
   reply: string;
 }
 
-const GEMINI_TIMEOUT_MS = 15000;
+const GEMINI_TOTAL_TIMEOUT_MS = 6000;
 
 const defaultTravelActions: ChatbotAction[] = [
   { href: "/blog", label: "Xem thêm bài du lịch" },
@@ -252,7 +256,7 @@ export async function buildTravelReply(
 
   const payload = {
     contents: messages.slice(-10).map((message) => ({
-      parts: [{ text: message.content }],
+      parts: [{ text: redactBookingCodes(message.content) }],
       role: message.role === "assistant" ? "model" : "user"
     })),
     generationConfig: {
@@ -270,41 +274,53 @@ export async function buildTravelReply(
     }
   };
 
-  for (const model of buildGeminiModelQueue()) {
-    try {
-      const response = await fetch(buildGeminiEndpoint(model), {
-        body: JSON.stringify(payload),
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        method: "POST",
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS)
-      });
+  // Một bộ hẹn giờ chung cho mọi model để khách không phải chờ nhiều lần.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GEMINI_TOTAL_TIMEOUT_MS);
 
-      if (!response.ok) {
-        const errorMessage = await extractGeminiErrorMessage(response);
-        console.error(
-          `[chatbot-travel] Gọi ${model} thất bại với mã ${response.status}${errorMessage ? `: ${errorMessage}` : "."}`
-        );
-        continue;
+  try {
+    for (const model of buildGeminiModelQueue()) {
+      if (controller.signal.aborted) {
+        break;
       }
 
-      const data = (await response.json()) as GeminiResponse;
-      const reply = extractGeminiText(data);
+      try {
+        const response = await fetch(buildGeminiEndpoint(model), {
+          body: JSON.stringify(payload),
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          method: "POST",
+          signal: controller.signal
+        });
 
-      if (!reply) {
-        console.error(`[chatbot-travel] ${model} không trả nội dung hợp lệ.`);
-        continue;
+        if (!response.ok) {
+          const errorMessage = await extractGeminiErrorMessage(response);
+          console.error(
+            `[chatbot-travel] Gọi ${model} thất bại với mã ${response.status}${errorMessage ? `: ${errorMessage}` : "."}`
+          );
+          continue;
+        }
+
+        const data = (await response.json()) as GeminiResponse;
+        const reply = extractGeminiText(data);
+
+        if (!reply) {
+          console.error(`[chatbot-travel] ${model} không trả nội dung hợp lệ.`);
+          continue;
+        }
+
+        return {
+          actions: defaultTravelActions,
+          reply
+        };
+      } catch (error) {
+        console.error(`[chatbot-travel] Lỗi khi gọi ${model}.`, error);
       }
-
-      return {
-        actions: defaultTravelActions,
-        reply
-      };
-    } catch (error) {
-      console.error(`[chatbot-travel] Lỗi khi gọi ${model}.`, error);
     }
+  } finally {
+    clearTimeout(timer);
   }
 
   return {

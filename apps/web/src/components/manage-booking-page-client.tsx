@@ -93,6 +93,19 @@ function formatRefundStatus(status: NonNullable<ManageBookingOverview["refundReq
   }
 }
 
+function formatPassengerType(type: ManageBookingOverview["passengers"][number]["passengerType"]) {
+  switch (type) {
+    case "adult":
+      return "Người lớn";
+    case "child":
+      return "Trẻ em";
+    case "infant":
+      return "Em bé";
+    default:
+      return type;
+  }
+}
+
 function formatTripType(tripType: ManageBookingOverview["tripType"]) {
   return tripType === "round_trip" ? "Khứ hồi" : "Một chiều";
 }
@@ -647,7 +660,7 @@ export function ManageBookingPageClient() {
                           <span className="section-eyebrow">Hành khách {index + 1}</span>
                           <h3>{passenger.fullName}</h3>
                         </div>
-                        <span className="pill">{passenger.passengerType}</span>
+                        <span className="pill">{formatPassengerType(passenger.passengerType)}</span>
                       </div>
                       <div className="result-grid result-grid-rich">
                         <div>

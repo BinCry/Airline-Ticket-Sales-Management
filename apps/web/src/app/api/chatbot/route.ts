@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 
-import { isWeatherQuestion } from "@/lib/chatbot-weather";
 import { buildSupportReply } from "@/lib/chatbot-support";
 import { buildTravelReply } from "@/lib/chatbot-travel";
-import type {
-  ChatMode,
-  ChatbotApiMessage,
-  ChatbotApiRequest,
-  ChatbotApiResponse
+import {
+  looksLikeWeatherQuestion,
+  redactBookingCodes,
+  type ChatMode,
+  type ChatbotApiMessage,
+  type ChatbotApiRequest,
+  type ChatbotApiResponse
 } from "@/lib/chatbot-shared";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ function sanitizeMessages(value: unknown): ChatbotApiMessage[] {
       }
 
       return {
-        content: content.slice(0, 4000),
+        content: redactBookingCodes(content.slice(0, 4000)),
         role
       };
     })
@@ -58,22 +59,6 @@ function getLatestUserMessage(messages: ChatbotApiMessage[]) {
   );
 }
 
-function looksLikeWeatherRequest(message: string) {
-  const lowered = message.toLocaleLowerCase("vi-VN");
-  const weatherCues = [
-    "thời tiết",
-    "thoi tiet",
-    "nhiệt độ",
-    "nhiet do",
-    "gió",
-    "gio",
-    "độ ẩm",
-    "do am"
-  ];
-
-  return weatherCues.some((weatherCue) => lowered.includes(weatherCue));
-}
-
 export function resolveEffectiveMode(
   mode: ChatMode,
   messages: ChatbotApiMessage[]
@@ -84,10 +69,7 @@ export function resolveEffectiveMode(
 
   const latestUserMessage = getLatestUserMessage(messages);
 
-  if (
-    isWeatherQuestion(latestUserMessage) ||
-    looksLikeWeatherRequest(latestUserMessage)
-  ) {
+  if (looksLikeWeatherQuestion(latestUserMessage)) {
     return "travel";
   }
 

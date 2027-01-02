@@ -2158,6 +2158,57 @@ img {
   max-width: 100%;
 }
 
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(18, 61, 105, 0.07);
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.status-chip-success {
+  background: var(--success-soft);
+  color: #0a6446;
+}
+
+.status-chip-warning {
+  background: var(--warning-soft);
+  color: #7d4a07;
+}
+
+.status-chip-danger {
+  background: var(--danger-soft);
+  color: #9c3030;
+}
+
+.status-chip-info {
+  background: rgba(27, 91, 144, 0.16);
+}
+
+.published-content-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px;
+}
+
+/* Thẻ tóm tắt khu nhân viên tự xuống dòng thay vì bị ép hẹp trên điện thoại. */
+.card-grid.backoffice-summary-grid,
+.metric-grid.backoffice-summary-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+
+.published-content-grid h3 {
+  margin: 10px 0 8px;
+}
+
+.published-content-banner {
+  border-top: 4px solid var(--primary);
+}
+
 .booking-baggage-actions {
   display: flex;
   justify-content: flex-end;
@@ -3390,6 +3441,11 @@ img {
 
 .booking-summary-card p {
   color: rgba(255, 248, 239, 0.8);
+}
+
+/* Nền hover mặc định trong suốt nên chữ xanh đậm chìm vào thẻ xanh đậm. */
+.booking-summary-card .button-secondary:hover:not(:disabled) {
+  background: #ffffff;
 }
 
 .booking-summary-card .assurance-row {
@@ -5272,12 +5328,14 @@ thead th {
   --chat-cool-text: #15314f;
   --chat-cool-text-muted: #5a7190;
   --chat-cool-border: rgba(71, 128, 195, 0.2);
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 50;
   display: flex;
   flex-direction: column;
-  width: min(404px, calc(100vw - 116px));
-  height: min(680px, calc(100dvh - 160px));
-  max-height: calc(100dvh - 160px);
-  margin-right: 78px;
+  width: min(404px, calc(100vw - 36px));
+  height: min(680px, calc(100dvh - 36px));
   overflow: hidden;
   isolation: isolate;
   border: 1px solid rgba(122, 165, 221, 0.22);
@@ -5285,6 +5343,11 @@ thead th {
     linear-gradient(180deg, #fbfeff, #f1f8ff),
     radial-gradient(circle at top right, rgba(132, 191, 242, 0.12), transparent 32%);
   box-shadow: 0 30px 74px rgba(16, 49, 87, 0.16);
+}
+
+/* Khung chat thay chỗ nút khi mở; ẩn bằng visibility để trang không đổi chiều cao. */
+.chatbot-root .chatbot-button[aria-expanded="true"] {
+  visibility: hidden;
 }
 
 .chatbot-root .chatbot-panel:hover {
@@ -5508,8 +5571,10 @@ thead th {
 .chatbot-root .chat-message-action {
   display: inline-flex;
   align-items: center;
-  min-height: 34px;
-  padding: 0 12px;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
   border-radius: 999px;
   background: rgba(46, 114, 185, 0.1);
   color: var(--chat-cool-strong);
@@ -5520,6 +5585,30 @@ thead th {
 .chatbot-root .chat-message-user .chat-message-action {
   background: rgba(241, 248, 255, 0.18);
   color: #eff9ff;
+}
+
+.chatbot-root .chat-flight-card,
+.chatbot-root .chat-booking-card {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--chat-cool-border);
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--chat-cool-text);
+}
+
+.chatbot-root .chat-card-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.chatbot-root .chat-card-segment {
+  display: grid;
+  gap: 2px;
 }
 
 .chatbot-root .chatbot-starter-panel {
@@ -5684,18 +5773,15 @@ thead th {
     padding: 0 16px;
   }
 
+  /* Nút nằm theo trang để không che biểu mẫu; khung đã mở vẫn ghim vào màn hình. */
   .chatbot-root .chatbot-panel {
-    width: min(404px, 100%);
-    height: min(632px, calc(100dvh - 136px));
-    max-height: calc(100dvh - 136px);
-    margin-right: 0;
+    height: min(632px, calc(100dvh - 36px));
   }
 }
 
 @media (max-height: 760px) {
   .chatbot-root .chatbot-panel {
-    height: min(600px, calc(100dvh - 76px));
-    max-height: calc(100dvh - 76px);
+    height: min(600px, calc(100dvh - 36px));
   }
 
   .chatbot-root .chatbot-header,
@@ -5730,10 +5816,10 @@ thead th {
 
 @media (max-width: 520px) {
   .chatbot-root .chatbot-panel {
-    width: 100%;
-    height: min(660px, calc(100dvh - 28px));
-    max-height: calc(100dvh - 28px);
-    margin-right: 0;
+    right: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+    height: min(660px, calc(100dvh - 24px));
   }
 
   .chatbot-root .chatbot-conversation,
@@ -5744,6 +5830,41 @@ thead th {
   .chatbot-root .chatbot-mode-tab {
     padding: 0 12px;
     font-size: 0.78rem;
+  }
+}
+
+/* Điện thoại xoay ngang: dồn tiêu đề và tab vào một hàng để còn chỗ cho nội dung và ô nhập. */
+@media (max-height: 480px) {
+  .chatbot-root .chatbot-panel {
+    width: min(560px, calc(100vw - 36px));
+    padding: 0;
+  }
+
+  .chatbot-root .chatbot-header-copy {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-right: 104px;
+  }
+
+  .chatbot-root .chatbot-title-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-right: 0;
+  }
+
+  .chatbot-root .chatbot-mode-switch {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .chatbot-root .chatbot-body {
+    overflow-y: auto;
+  }
+
+  .chatbot-root .chatbot-conversation,
+  .chatbot-root .chatbot-body-has-starter .chatbot-conversation {
+    min-height: 0;
   }
 }
 

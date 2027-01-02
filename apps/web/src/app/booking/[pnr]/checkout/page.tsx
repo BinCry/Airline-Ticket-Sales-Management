@@ -86,6 +86,21 @@ function resolveSePayQrBankCode(bankName: string | null | undefined) {
   return bankName;
 }
 
+function layNhanTrangThaiThanhToan(status: ApiPaymentSessionResponse["paymentStatus"]) {
+  switch (status) {
+    case "pending":
+      return "Chờ thanh toán";
+    case "paid":
+      return "Đã thanh toán";
+    case "failed":
+      return "Thanh toán thất bại";
+    case "expired":
+      return "Đã hết hạn";
+    default:
+      return status;
+  }
+}
+
 function resolveFallbackQrCodeUrl(session: ApiPaymentSessionResponse | null) {
   if (!session) {
     return null;
@@ -613,7 +628,7 @@ export default function BookingCheckoutPage() {
                       </div>
                       <div>
                         <span>Trạng thái</span>
-                        <strong>{session.paymentStatus}</strong>
+                        <strong>{layNhanTrangThaiThanhToan(session.paymentStatus)}</strong>
                       </div>
                       <div>
                         <span>Mã thanh toán</span>

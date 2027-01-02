@@ -14,7 +14,9 @@ import com.qlvmb.airticket.security.AuthenticatedUser;
 
 import java.text.NumberFormat;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +40,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class NotificationOutboxService {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(NotificationOutboxService.class);
+  private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+  private static final DateTimeFormatter EMAIL_DATE_TIME_FORMAT =
+      DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
   private static final String TICKET_EMAIL_SUBJECT_PREFIX = "Vé điện tử cho mã đặt chỗ ";
   private static final String TICKET_EMAIL_SUBJECT_SUFFIX = " | Vietnam Airlines";
@@ -255,7 +260,7 @@ public class NotificationOutboxService {
 
   private String buildTicketEmailBody(BookingEntity booking) {
     String passengers = booking.getPassengers().stream()
-        .map(passenger -> "- " + passenger.getFullName() + " (" + passenger.getPassengerType() + ")")
+        .map(passenger -> "- " + passenger.getFullName() + " (" + formatPassengerType(passenger.getPassengerType()) + ")")
         .reduce((left, right) -> left + "\n" + right)
         .orElse(EMPTY_PASSENGERS_MESSAGE);
 
@@ -333,7 +338,7 @@ public class NotificationOutboxService {
         flight.getCode(),
         flight.getOriginAirport().getCityName(),
         flight.getDestinationAirport().getCityName(),
-        flight.getDepartureAt(),
+        formatDateTime(flight.getDepartureAt()),
         cancellationNote
     );
   }
@@ -379,7 +384,7 @@ public class NotificationOutboxService {
     return "- " + segment.getFlightCode()
         + ": " + segment.getOriginCode()
         + " đến " + segment.getDestinationCode()
-        + ", khởi hành " + segment.getDepartureAt();
+        + ", khởi hành " + formatDateTime(segment.getDepartureAt());
   }
 
   private String formatTicket(TicketEntity ticket) {
@@ -388,7 +393,22 @@ public class NotificationOutboxService {
 
   private String formatAmount(long amount, String currency) {
     NumberFormat formatter = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("vi-VN"));
-    return formatter.format(amount) + " " + currency;
+    // Định dạng tiền Việt đã có ký hiệu ₫ nên chỉ ghi thêm mã với tiền tệ khác.
+    return "VND".equals(currency) ? formatter.format(amount) : formatter.format(amount) + " " + currency;
+  }
+
+  // Email và thông báo luôn ghi giờ Việt Nam, không theo múi giờ lưu trong cơ sở dữ liệu.
+  private String formatDateTime(OffsetDateTime value) {
+    return value.atZoneSameInstant(VIETNAM_ZONE).format(EMAIL_DATE_TIME_FORMAT);
+  }
+
+  private String formatPassengerType(String passengerType) {
+    return switch (passengerType) {
+      case "adult" -> "Người lớn";
+      case "child" -> "Trẻ em";
+      case "infant" -> "Em bé";
+      default -> passengerType;
+    };
   }
 
   private NotificationOutboxResponse toResponse(NotificationOutboxEntity outbox) {

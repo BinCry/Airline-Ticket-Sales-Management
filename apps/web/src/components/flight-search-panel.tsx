@@ -7,7 +7,7 @@ import { TRIP_TYPES, type AirportOption, type TripType } from "@qlvmb/shared-typ
 
 import { DateField } from "@/components/date-field";
 import { PassengerSelector } from "@/components/passenger-selector";
-import { fetchAirportOptions } from "@/lib/airport-api";
+import { chuyenThanhMaSanBay, fetchAirportOptions } from "@/lib/airport-api";
 import {
   taoDuongDanTimChuyenBay,
   taoTieuChiTimChuyenBayMacDinh
@@ -143,13 +143,18 @@ export function FlightSearchPanel() {
     );
   }
 
-  function xuLyTimChuyenBay(event: FormEvent<HTMLFormElement>) {
+  async function xuLyTimChuyenBay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setDangChuyenTrang(true);
 
+    const [maSanBayDi, maSanBayDen] = await Promise.all([
+      chuyenThanhMaSanBay(from),
+      chuyenThanhMaSanBay(to)
+    ]);
     const ngayKhoiHanh = departureDate || tieuChiMacDinh.departureDate;
     const duongDan = taoDuongDanTimChuyenBay({
-      from: from.trim().toUpperCase() || tieuChiMacDinh.from,
-      to: to.trim().toUpperCase() || tieuChiMacDinh.to,
+      from: maSanBayDi || tieuChiMacDinh.from,
+      to: maSanBayDen || tieuChiMacDinh.to,
       departureDate: ngayKhoiHanh,
       returnDate:
         tripType === "round_trip"
@@ -161,7 +166,6 @@ export function FlightSearchPanel() {
       infantCount
     });
 
-    setDangChuyenTrang(true);
     startTransition(() => {
       router.push(duongDan);
     });

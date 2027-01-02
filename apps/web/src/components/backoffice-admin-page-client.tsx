@@ -171,6 +171,17 @@ export function BackofficeAdminPageClient() {
       return;
     }
 
+    // Khóa hoặc tạm dừng sẽ chặn nhân viên làm việc nên cần xác nhận; mở lại thì không.
+    const user = users.find((item) => item.id === userId);
+    if (nextStatus !== "active" && nextStatus !== user?.status) {
+      const shouldContinue = window.confirm(
+        `Đổi trạng thái tài khoản ${user?.displayName || user?.email || `#${userId}`} thành "${formatStatusLabel(nextStatus)}"? Người này sẽ không thể tiếp tục sử dụng tài khoản.`
+      );
+      if (!shouldContinue) {
+        return;
+      }
+    }
+
     setPendingUserId(userId);
     setErrorMessage(null);
 
@@ -238,7 +249,7 @@ export function BackofficeAdminPageClient() {
           </article>
         ) : null}
 
-        <div className="metric-grid">
+        <div className="metric-grid backoffice-summary-grid">
           {metrics.map((metric) => (
             <article key={metric.label} className="metric-card">
               <span>{metric.label}</span>

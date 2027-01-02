@@ -1,4 +1,5 @@
 import { getOpenWeatherApiKey } from "@/lib/server-env";
+import { looksLikeWeatherQuestion } from "@/lib/chatbot-shared";
 import { formatDateTime } from "@/lib/format";
 
 interface OpenWeatherResponse {
@@ -35,19 +36,6 @@ export interface WeatherSnapshot {
 }
 
 const WEATHER_TIMEOUT_MS = 8000;
-
-const weatherKeywords = [
-  "thời tiết",
-  "thoi tiet",
-  "dự báo thời tiết",
-  "du bao thoi tiet",
-  "nhiệt độ",
-  "nhiet do",
-  "gió",
-  "gio",
-  "độ ẩm",
-  "do am"
-];
 
 const weatherLocations: WeatherLocation[] = [
   {
@@ -152,7 +140,7 @@ function extractFreeformWeatherLocation(question: string) {
 
   const normalizedQuestion = normalizeText(question);
   const patterns = [
-    /(?:thời tiết|thoi tiet|nhiệt độ|nhiet do|độ ẩm|do am|gió|gio)\s+(?:ở\s+)?(.+?)(?:\s+hôm nay|\s+hom nay|\s+ngày mai|\s+ngay mai|\s+bây giờ|\s+bay gio|\s+hiện tại|\s+hien tai|\s+thế nào|\s+the nao|\s+ra sao|\s+bao nhiêu|\s+bao nhieu|\?|$)/iu,
+    /(?:thời tiết|thoi tiet|nhiệt độ|nhiet do|độ ẩm|do am|sức gió|suc gio)\s+(?:ở\s+)?(.+?)(?:\s+hôm nay|\s+hom nay|\s+ngày mai|\s+ngay mai|\s+bây giờ|\s+bay gio|\s+hiện tại|\s+hien tai|\s+thế nào|\s+the nao|\s+ra sao|\s+bao nhiêu|\s+bao nhieu|\?|$)/iu,
     /(?:ở|tai)\s+(.+?)(?:\s+hôm nay|\s+hom nay|\s+ngày mai|\s+ngay mai|\s+bây giờ|\s+bay gio|\s+hiện tại|\s+hien tai|\s+thế nào|\s+the nao|\s+ra sao|\s+bao nhiêu|\s+bao nhieu|\?|$)/iu
   ];
 
@@ -213,11 +201,7 @@ export function detectWeatherLocation(question: string) {
 }
 
 export function isWeatherQuestion(question: string) {
-  const searchTexts = buildSearchTexts(question);
-
-  return weatherKeywords.some((keyword) =>
-    searchTexts.some((searchText) => searchText.includes(keyword))
-  );
+  return looksLikeWeatherQuestion(question);
 }
 
 export function formatWeatherSummary(snapshot: WeatherSnapshot) {

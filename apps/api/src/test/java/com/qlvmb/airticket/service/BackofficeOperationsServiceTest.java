@@ -288,7 +288,7 @@ class BackofficeOperationsServiceTest {
 
     ArgumentCaptor<RefundRequestCreateRequest> requestCaptor = ArgumentCaptor.forClass(RefundRequestCreateRequest.class);
     verify(bookingService).requestRefund(eq("A6C2P1"), requestCaptor.capture());
-    assertThat(requestCaptor.getValue().reason()).contains("VN5201");
+    assertThat(requestCaptor.getValue().reason()).isEqualTo("Chuyến bay VN5201 đã bị hủy bởi điều hành.");
     assertThat(requestCaptor.getValue().ticketNumbers()).containsExactly("7380000000001");
   }
 

@@ -44,3 +44,29 @@ export async function fetchAirportOptions(
 
   return payload.filter(laSanBayHopLe);
 }
+
+function chuanHoaTenSanBay(giaTri: string): string {
+  return giaTri.trim().normalize("NFC").toUpperCase();
+}
+
+// API tìm chuyến chỉ nhận mã sân bay, nên đổi tên thành phố thành mã trước khi gửi.
+// Không xác định được duy nhất một sân bay thì giữ nguyên để trang kết quả báo lỗi.
+export async function chuyenThanhMaSanBay(giaTri: string): Promise<string> {
+  const tuKhoa = chuanHoaTenSanBay(giaTri);
+
+  if (!tuKhoa || /^[A-Z]{3}$/.test(tuKhoa)) {
+    return tuKhoa;
+  }
+
+  try {
+    const danhSach = await fetchAirportOptions(tuKhoa);
+    const khopHoanToan = danhSach.filter((sanBay) =>
+      [sanBay.cityName, sanBay.airportName].some((ten) => chuanHoaTenSanBay(ten) === tuKhoa)
+    );
+    const ungVien = khopHoanToan.length > 0 ? khopHoanToan : danhSach;
+
+    return ungVien.length === 1 ? ungVien[0].code : tuKhoa;
+  } catch {
+    return tuKhoa;
+  }
+}

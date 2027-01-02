@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { SectionHeading } from "@/components/section-heading";
 import { resolveApiClientErrorMessage } from "@/lib/api-client";
@@ -63,6 +63,28 @@ function normalizePayload(input: BackofficeCmsEntryUpsertInput): BackofficeCmsEn
   };
 }
 
+function toDraft(entry: BackofficeCmsEntryItem): BackofficeCmsEntryUpsertInput {
+  return {
+    section: entry.section,
+    title: entry.title,
+    subtitle: entry.subtitle,
+    cta: entry.cta,
+    category: entry.category,
+    summary: entry.summary,
+    locale: entry.locale === "en" ? "en" : "vi",
+    sortOrder: entry.sortOrder,
+    published: entry.published
+  };
+}
+
+function hasUnsavedChanges(entry: BackofficeCmsEntryItem, draft: BackofficeCmsEntryUpsertInput) {
+  const saved = normalizePayload(toDraft(entry));
+  const current = normalizePayload(draft);
+  return (Object.keys(saved) as Array<keyof BackofficeCmsEntryUpsertInput>).some(
+    (key) => saved[key] !== current[key]
+  );
+}
+
 export function BackofficeCmsPageClient() {
   const [state, setState] = useState<CmsState>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -71,6 +93,7 @@ export function BackofficeCmsPageClient() {
   const [createForm, setCreateForm] = useState<BackofficeCmsEntryUpsertInput>(EMPTY_FORM);
   const [drafts, setDrafts] = useState<Record<number, BackofficeCmsEntryUpsertInput>>({});
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const savedEntriesRef = useRef<BackofficeCmsEntryItem[]>([]);
 
   useEffect(() => {
     setAccessToken(loadActiveAuthSession()?.accessToken ?? null);
@@ -83,35 +106,30 @@ export function BackofficeCmsPageClient() {
     void loadHomepageContent(accessToken);
   }, [accessToken]);
 
-  async function loadHomepageContent(nextAccessToken: string) {
+  // Giữ phần đang sửa ở các mục khác; chỉ mục vừa lưu (savedEntryId) lấy lại dữ liệu từ máy chủ.
+  async function loadHomepageContent(nextAccessToken: string, savedEntryId?: number) {
     setState("loading");
     setErrorMessage(null);
 
     try {
       const payload = await fetchBackofficeCmsHomepage(nextAccessToken);
+      const previousEntries = new Map(savedEntriesRef.current.map((entry) => [entry.id, entry]));
+      savedEntriesRef.current = payload.entries;
       setHomepage(payload);
-      setDrafts(
+      setDrafts((current) =>
         Object.fromEntries(
-          payload.entries.map((entry) => [
-            entry.id,
-            {
-              section: entry.section,
-              title: entry.title,
-              subtitle: entry.subtitle,
-              cta: entry.cta,
-              category: entry.category,
-              summary: entry.summary,
-              locale: entry.locale === "en" ? "en" : "vi",
-              sortOrder: entry.sortOrder,
-              published: entry.published
-            }
-          ])
+          payload.entries.map((entry) => {
+            const previous = previousEntries.get(entry.id);
+            const draft = current[entry.id];
+            const keepDraft =
+              entry.id !== savedEntryId && previous && draft && hasUnsavedChanges(previous, draft);
+            return [entry.id, keepDraft ? draft : toDraft(entry)];
+          })
         )
       );
       setState("success");
     } catch (error) {
-      setHomepage(null);
-      setDrafts({});
+      // Giữ danh sách và bản nháp đang có để người biên tập không mất nội dung khi tải lại lỗi.
       setErrorMessage(resolveApiClientErrorMessage(error, "Không thể tải nội dung công khai lúc này."));
       setState("error");
     }
@@ -154,7 +172,7 @@ export function BackofficeCmsPageClient() {
     setErrorMessage(null);
     try {
       await updateBackofficeCmsEntry(entryId, normalizePayload(draft), accessToken);
-      await loadHomepageContent(accessToken);
+      await loadHomepageContent(accessToken, entryId);
       pushToast({
         title: "Đã lưu nội dung",
         message: "Mục nội dung đã được cập nhật.",
@@ -175,8 +193,14 @@ export function BackofficeCmsPageClient() {
     setPendingAction(`publish-${entryId}`);
     setErrorMessage(null);
     try {
+      const entry = savedEntriesRef.current.find((item) => item.id === entryId);
+      const draft = drafts[entryId];
+      if (entry && draft && hasUnsavedChanges(entry, draft)) {
+        // Lưu phần đang sửa trước để không phát hành nhầm bản cũ.
+        await updateBackofficeCmsEntry(entryId, normalizePayload(draft), accessToken);
+      }
       await publishBackofficeCmsEntry(entryId, accessToken);
-      await loadHomepageContent(accessToken);
+      await loadHomepageContent(accessToken, entryId);
       pushToast({
         title: "Đã phát hành",
         message: "Mục nội dung đã được mở cho website công khai.",
@@ -189,8 +213,27 @@ export function BackofficeCmsPageClient() {
     }
   }
 
+  const hasPendingEdits =
+    Boolean(createForm.title.trim()) ||
+    (homepage?.entries ?? []).some((entry) => drafts[entry.id] && hasUnsavedChanges(entry, drafts[entry.id]));
+
+  useEffect(() => {
+    if (!hasPendingEdits) {
+      return;
+    }
+    // Trình duyệt hỏi lại khi tải lại hoặc đóng tab lúc còn phần chưa lưu.
+    const canhBao = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", canhBao);
+    return () => window.removeEventListener("beforeunload", canhBao);
+  }, [hasPendingEdits]);
+
   async function handleArchive(entryId: number) {
     if (!accessToken || pendingAction !== null) {
+      return;
+    }
+
+    const entry = homepage?.entries.find((item) => item.id === entryId);
+    if (!window.confirm(`Lưu trữ “${entry?.title ?? "mục này"}”? Mục sẽ bị gỡ khỏi website, không khôi phục được tại trang này và phần đang sửa của mục sẽ mất.`)) {
       return;
     }
 
@@ -408,7 +451,7 @@ export function BackofficeCmsPageClient() {
               title="Tóm tắt nội dung hiện đang mở"
               description="Dùng để rà nhanh các khối đang hiển thị công khai trước khi tiếp tục chỉnh sửa."
             />
-            <div className="card-grid card-grid-3">
+            <div className="card-grid card-grid-3 backoffice-summary-grid">
               {publishedSummary.map((group) => (
                 <article key={group.title} className="surface-card promo-card">
                   <h3>{group.title}</h3>
@@ -653,11 +696,19 @@ export function BackofficeCmsPageClient() {
               })
             ) : (
               <article className="booking-inline-info">
-                <strong>{state === "loading" ? "Đang tải..." : "Chưa có nội dung"}</strong>
+                <strong>
+                  {state === "loading"
+                    ? "Đang tải..."
+                    : state === "error"
+                      ? "Chưa tải được nội dung"
+                      : "Chưa có nội dung"}
+                </strong>
                 <p>
                   {state === "loading"
                     ? "Đang lấy danh sách biên tập."
-                    : "Chưa có mục nội dung nào để hiển thị trong bảng biên tập."}
+                    : state === "error"
+                      ? "Bấm “Tải lại nội dung” để thử lại."
+                      : "Chưa có mục nội dung nào để hiển thị trong bảng biên tập."}
                 </p>
               </article>
             )}

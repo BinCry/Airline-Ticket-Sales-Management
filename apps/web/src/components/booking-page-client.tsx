@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   ApiBookingPassengerInput,
@@ -187,6 +187,7 @@ export function BookingPageClient() {
   const [hasBackofficeSalesAccess, setHasBackofficeSalesAccess] = useState(false);
   const [pendingSubmitAction, setPendingSubmitAction] = useState<SubmitAction | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitErrorRef = useRef<HTMLElement>(null);
   const [bookingOptions, setBookingOptions] = useState<ApiFlightBookingOptionsResponse[]>([]);
   const [seatMaps, setSeatMaps] = useState<ApiFlightSeatMap[]>([]);
   const [baggageOptions,setBaggageOptions]=useState<BaggageOption[]>([]);
@@ -406,6 +407,12 @@ export function BookingPageClient() {
     );
   }
 
+  // Đưa thông báo vào giữa màn hình vì trên điện thoại nó nằm dưới vùng đang xem.
+  function baoLoiGiuCho(message: string) {
+    setSubmitError(message);
+    requestAnimationFrame(() => submitErrorRef.current?.scrollIntoView({ block: "center" }));
+  }
+
   async function taoBookingHoldVaDieuHuong(destination: SubmitAction) {
     if (pendingSubmitAction !== null || !handoffState) {
       return;
@@ -414,7 +421,7 @@ export function BookingPageClient() {
     const currentHandoffState = handoffState;
 
     if (bookingOptions.length !== currentHandoffState.segments.length) {
-      setSubmitError("Hệ thống chưa tải xong lựa chọn hạng vé và sơ đồ ghế cho toàn bộ chặng bay.");
+      baoLoiGiuCho("Hệ thống chưa tải xong lựa chọn hạng vé và sơ đồ ghế cho toàn bộ chặng bay.");
       return;
     }
 
@@ -425,12 +432,12 @@ export function BookingPageClient() {
     );
 
     if (hasMissingChoice) {
-      setSubmitError("Hãy chọn đầy đủ hạng vé và ghế cho tất cả hành khách ở từng chặng trước khi giữ chỗ.");
+      baoLoiGiuCho("Hãy chọn đầy đủ hạng vé và ghế cho tất cả hành khách ở từng chặng trước khi giữ chỗ.");
       return;
     }
 
     if (hasPassengerAgeError) {
-      setSubmitError("Hãy kiểm tra lại ngày sinh và loại hành khách trước khi giữ chỗ.");
+      baoLoiGiuCho("Hãy kiểm tra lại ngày sinh và loại hành khách trước khi giữ chỗ.");
       return;
     }
 
@@ -482,7 +489,7 @@ export function BookingPageClient() {
 
       router.push(`/booking/${response.bookingCode}/checkout`);
     } catch (error) {
-      setSubmitError(resolveApiClientErrorMessage(error, "Không thể giữ chỗ lúc này."));
+      baoLoiGiuCho(resolveApiClientErrorMessage(error, "Không thể giữ chỗ lúc này."));
       if (error instanceof ApiClientError && error.status === 409) {
         try {
           const maps = await Promise.all(currentHandoffState.segments.map((segment) => fetchFlightSeatMap(segment.flightId)));
@@ -845,7 +852,7 @@ export function BookingPageClient() {
               </div>
 
               {submitError ? (
-                <article className="surface-card booking-inline-error">
+                <article ref={submitErrorRef} role="alert" className="surface-card booking-inline-error">
                   <strong>Không thể giữ chỗ</strong>
                   <p>{submitError}</p>
                 </article>

@@ -13,12 +13,14 @@ import {
   type BackofficeRevenueGranularity
 } from "@/lib/backoffice-revenue-api";
 import { formatCurrency, formatDateTime } from "@/lib/format";
+import {
+  buildRevenueLineChart,
+  LINE_CHART_HEIGHT,
+  LINE_CHART_PADDING,
+  LINE_CHART_WIDTH
+} from "@/lib/revenue-line-chart";
 
 type RevenueState = "idle" | "loading" | "success" | "error";
-
-const LINE_CHART_WIDTH = 960;
-const LINE_CHART_HEIGHT = 320;
-const LINE_CHART_PADDING = 36;
 
 function getCurrentMonthRange() {
   const currentDate = new Date();
@@ -35,12 +37,6 @@ function getCurrentMonthRange() {
 
 function getCurrentYearValue() {
   return String(new Date().getFullYear());
-}
-
-function buildLinePath(points: Array<{ x: number; y: number }>) {
-  return points
-    .map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`)
-    .join(" ");
 }
 
 function createFallbackDashboard(granularity: BackofficeRevenueGranularity): BackofficeRevenueDashboard {
@@ -86,40 +82,7 @@ export function BackofficeRevenuePageClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken, granularity, appliedFromDate, appliedToDate, appliedYear, reloadKey]);
 
-  const lineChart = useMemo(() => {
-    const values = dashboard.buckets.map((bucket) => bucket.netRevenue);
-    const minValue = Math.min(...values, 0);
-    const maxValue = Math.max(...values, 0);
-    const valueRange = Math.max(maxValue - minValue, 1);
-    const plotWidth = LINE_CHART_WIDTH - LINE_CHART_PADDING * 2;
-    const plotHeight = LINE_CHART_HEIGHT - LINE_CHART_PADDING * 2;
-    const points = dashboard.buckets.map((bucket, index) => {
-      const x = LINE_CHART_PADDING + (
-        dashboard.buckets.length <= 1
-          ? plotWidth / 2
-          : (index / (dashboard.buckets.length - 1)) * plotWidth
-      );
-      const y = LINE_CHART_PADDING + ((maxValue - bucket.netRevenue) / valueRange) * plotHeight;
-
-      return {
-        bucket,
-        x: Math.round(x),
-        y: Math.round(y)
-      };
-    });
-    const linePath = buildLinePath(points);
-    const areaPath = points.length > 0
-      ? `${linePath} L ${points[points.length - 1].x} ${LINE_CHART_HEIGHT - LINE_CHART_PADDING} L ${points[0].x} ${LINE_CHART_HEIGHT - LINE_CHART_PADDING} Z`
-      : "";
-    const zeroY = Math.round(LINE_CHART_PADDING + (maxValue / valueRange) * plotHeight);
-
-    return {
-      areaPath,
-      linePath,
-      points,
-      zeroY
-    };
-  }, [dashboard.buckets]);
+  const lineChart = useMemo(() => buildRevenueLineChart(dashboard.buckets), [dashboard.buckets]);
 
   async function loadDashboard(
     nextAccessToken: string,

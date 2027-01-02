@@ -24,4 +24,18 @@ describe("chatbot-route", () => {
       ])
     ).toBe("travel");
   });
+
+  it.each(["chuyen SGN HAN may gio bay", "Mấy giờ mở quầy check-in?", "bay gio toi can hoan ve"])(
+    "không coi câu hỏi giờ giấc là thời tiết: %s",
+    (content) => {
+      expect(resolveEffectiveMode("support", [{ role: "user", content }])).toBe("support");
+    }
+  );
+
+  it.each(["thoi tiet Da Nang", "Nhiệt độ ở Huế", "Độ ẩm Hà Nội", "Sức gió ở Nha Trang"])(
+    "vẫn nhận câu hỏi thời tiết: %s",
+    (content) => {
+      expect(resolveEffectiveMode("support", [{ role: "user", content }])).toBe("travel");
+    }
+  );
 });

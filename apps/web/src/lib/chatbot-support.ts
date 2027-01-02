@@ -326,7 +326,7 @@ const supportKnowledge: SupportKnowledgeItem[] = [
     priority: 9,
     title: "Quản lý đặt chỗ",
     reply:
-      "Để tra cứu đặt chỗ, bạn cần mã đặt chỗ và họ tên hành khách đúng như trên vé. Trang quản lý đặt chỗ giúp xem lại hành trình, trạng thái vé, dịch vụ bổ trợ và các bước cần làm tiếp theo.\n\nNếu không tìm thấy booking, hãy kiểm tra lại cách nhập họ tên, mã đặt chỗ hoặc liên hệ hỗ trợ để nhân viên kiểm tra thêm."
+      "Để tra cứu đặt chỗ, bạn cần mã đặt chỗ 6 ký tự và email liên hệ đã dùng khi đặt vé. Hệ thống gửi mã OTP tới email đó để xác minh. Nếu đã đăng nhập đúng tài khoản có email này, bạn xem được ngay mà không cần OTP.\n\nNếu không tìm thấy, hãy kiểm tra lại mã và email, hoặc liên hệ hỗ trợ để nhân viên kiểm tra thêm."
   },
   {
     actions: [
@@ -380,7 +380,7 @@ const supportKnowledge: SupportKnowledgeItem[] = [
     title: "Làm thủ tục trực tuyến",
     reply:
       `${supportFaqs[2]?.answer ?? "Bạn nên đến sân bay sớm nếu có hành lý ký gửi, cần hỗ trợ đặc biệt hoặc có thay đổi bất thường về chuyến bay."}\n\n` +
-      "Với làm thủ tục trực tuyến, hãy chuẩn bị mã đặt chỗ, họ tên hành khách và mã OTP nếu hệ thống yêu cầu xác minh. Sau khi hoàn tất, bạn có thể xem thông tin boarding pass theo trạng thái mà hệ thống trả về."
+      "Với làm thủ tục trực tuyến, hãy chuẩn bị mã đặt chỗ, email liên hệ và mã OTP gửi tới email đó. Sau khi hoàn tất, bạn có thể xem thông tin boarding pass theo trạng thái mà hệ thống trả về."
   },
   {
     actions: [
@@ -655,7 +655,7 @@ const supportKnowledge: SupportKnowledgeItem[] = [
     priority: 4,
     title: "Gợi ý du lịch",
     reply:
-      "Nội dung này hợp với chế độ gợi ý du lịch hơn. Bạn hãy chuyển sang tab gợi ý du lịch rồi nói rõ ngân sách, số ngày và điểm khởi hành để mình đề xuất điểm đến sát nhu cầu hơn."
+      "Nội dung này hợp với chế độ gợi ý du lịch hơn. Bạn hãy chuyển sang tab Du lịch rồi nói rõ ngân sách, số ngày và điểm khởi hành để mình đề xuất điểm đến sát nhu cầu hơn."
   }
 ];
 

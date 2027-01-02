@@ -18,7 +18,7 @@ import { DateField } from "@/components/date-field";
 import { PassengerSelector } from "@/components/passenger-selector";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusChip } from "@/components/status-chip";
-import { fetchAirportOptions } from "@/lib/airport-api";
+import { chuyenThanhMaSanBay, fetchAirportOptions } from "@/lib/airport-api";
 import {
   BACKOFFICE_SALES_FLOW_QUERY_KEY,
   appendBackofficeSalesFlow,
@@ -596,9 +596,13 @@ export function SearchResultsPageClient({
     );
   }
 
-  function xuLyTimChuyenBay(event: FormEvent<HTMLFormElement>) {
+  async function xuLyTimChuyenBay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setDangTaiKetQua(true);
+    const [maSanBayDi, maSanBayDen] = await Promise.all([
+      chuyenThanhMaSanBay(from),
+      chuyenThanhMaSanBay(to)
+    ]);
     const ngayKhoiHanh = departureDate || tieuChiMacDinh.departureDate;
     const ngayVe =
       tripType === "round_trip"
@@ -607,8 +611,8 @@ export function SearchResultsPageClient({
 
     startTransition(() => {
       const nextSearchUrl = taoDuongDanTimChuyenBay({
-        from: from.trim().toUpperCase() || tieuChiMacDinh.from,
-        to: to.trim().toUpperCase() || tieuChiMacDinh.to,
+        from: maSanBayDi || tieuChiMacDinh.from,
+        to: maSanBayDen || tieuChiMacDinh.to,
         departureDate: ngayKhoiHanh,
         returnDate: ngayVe,
         tripType,
@@ -893,7 +897,7 @@ export function SearchResultsPageClient({
           </div>
         </div>
 
-        {searchData?.fares.length ? (
+        {searchData?.fares.length && outboundFlightsRaw.length + returnFlightsRaw.length > 0 ? (
           <>
             <div className="section-gap" />
             <SectionHeading
