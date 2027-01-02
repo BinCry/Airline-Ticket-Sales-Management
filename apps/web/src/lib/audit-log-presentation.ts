@@ -18,6 +18,10 @@ const actionLabels = new Map([
   ["operations.baggage.load", "Bốc xếp hành lý"],
   ["operations.baggage.deliver", "Trả hành lý"],
   ["sales.booking.create", "Hỗ trợ tạo giữ chỗ"],
+  ["support.chat.claim", "Nhận cuộc trò chuyện"],
+  ["support.chat.takeover", "Nhận thay cuộc trò chuyện"],
+  ["support.chat.release", "Trả cuộc trò chuyện về hàng chờ"],
+  ["support.chat.close", "Kết thúc cuộc trò chuyện"],
   ["sales.booking.issue_ticket", "Xuất vé cho đặt chỗ"],
   ["finance.refund.approve", "Duyệt yêu cầu hoàn vé"],
   ["finance.refund.reject", "Từ chối yêu cầu hoàn vé"],
@@ -30,6 +34,7 @@ const actionLabels = new Map([
 ]);
 
 const targetLabels = new Map([
+  ["support_conversation", "Cuộc trò chuyện hỗ trợ"],
   ["audit_log", "Nhật ký kiểm toán"],
   ["user_account", "Tài khoản người dùng"],
   ["flight", "Chuyến bay"],

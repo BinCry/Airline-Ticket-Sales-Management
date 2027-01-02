@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildOutboundMessages,
   buildPendingLabel,
+  findQuestionForStaff,
   resolveRequestMode
 } from "@/components/chatbot-widget";
 
@@ -42,5 +43,16 @@ describe("chatbot-widget", () => {
     expect(buildOutboundMessages([{ id: "1", role: "user", content: "MRVQJD ạ" }])).toEqual([
       { role: "user", content: "[mã đặt chỗ] ạ" }
     ]);
+  });
+});
+
+describe("điền sẵn câu hỏi cho nhân viên", () => {
+  const user = (content: string) => ({ id: content, content, role: "user" as const });
+
+  it("lấy câu hỏi gần nhất, bỏ câu xin gặp nhân viên", () => {
+    expect(findQuestionForStaff([user("Vé này hoàn thế nào?"), user("Cho tôi gặp nhân viên")])).toBe(
+      "Vé này hoàn thế nào?"
+    );
+    expect(findQuestionForStaff([user("Gặp nhân viên")])).toBe("");
   });
 });

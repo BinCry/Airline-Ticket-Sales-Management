@@ -121,7 +121,7 @@ describe("chat-assistant-reply", () => {
     expect(result.flights?.[0]).toMatchObject({ price: 5000, seatsLeft: 156 });
     expect(result.flights?.[0].href).toMatch(/^\/booking/);
     expect(hrefs(result.actions)).toContain(searchPath);
-    expect(result.actions).toContainEqual({ prompt: "Gặp nhân viên", label: "Gặp nhân viên" });
+    expect(result.actions).toContainEqual({ label: "Gặp nhân viên", openStaff: true });
     expect(result.isPrivate).toBe(false);
   });
 
@@ -251,9 +251,13 @@ describe("chat-assistant-reply", () => {
     expect((await lookUp(session(), null)).reply).not.toContain("OTP");
   });
 
-  it("đưa tổng đài và email khi khách muốn gặp nhân viên", async () => {
+  it("mở chat nhân viên, kèm tổng đài và email khi khách muốn gặp nhân viên", async () => {
     const result = await buildAssistantReply({ kind: "staff" }, { slots: ready, session: null });
-    expect(hrefs(result.actions)).toEqual(["tel:19006868", "mailto:support@vietnam-airlines.vn"]);
+    expect(result.actions?.[0]).toEqual({ label: "Chat với nhân viên", openStaff: true });
+    expect(hrefs(result.actions?.slice(1))).toEqual([
+      "tel:19006868",
+      "mailto:support@vietnam-airlines.vn"
+    ]);
     expect(result.slots).toEqual(ready);
   });
 

@@ -47,7 +47,9 @@ function isAction(value: unknown): boolean {
   return (
     isRecord(value) &&
     hasStrings(value, "label") &&
-    ("href" in value ? isSafeHref(value.href) : typeof value.prompt === "string")
+    ("href" in value
+      ? isSafeHref(value.href)
+      : value.openStaff === true || typeof value.prompt === "string")
   );
 }
 

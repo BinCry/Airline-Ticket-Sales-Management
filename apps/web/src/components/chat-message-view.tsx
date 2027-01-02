@@ -9,6 +9,7 @@ interface ChatMessageViewProps {
   message: StoredChatMessage;
   /** Gọi khi khách mở một trang khác của website. */
   onNavigate?: () => void;
+  onOpenStaff: () => void;
   onPrompt: (prompt: string) => void;
 }
 
@@ -16,8 +17,17 @@ function ActionItem({
   action,
   disabled,
   onNavigate,
+  onOpenStaff,
   onPrompt
 }: Omit<ChatMessageViewProps, "message"> & { action: ChatWidgetAction }) {
+  if ("openStaff" in action) {
+    return (
+      <button type="button" className="chat-message-action" onClick={onOpenStaff}>
+        {action.label}
+      </button>
+    );
+  }
+
   if ("prompt" in action) {
     return (
       <button
@@ -102,6 +112,7 @@ export function ChatMessageView({
   disabled,
   message,
   onNavigate,
+  onOpenStaff,
   onPrompt
 }: ChatMessageViewProps) {
   return (
@@ -127,10 +138,11 @@ export function ChatMessageView({
         <div className="chat-message-actions">
           {message.actions.map((action) => (
             <ActionItem
-              key={"prompt" in action ? action.prompt : action.href}
+              key={action.label}
               action={action}
               disabled={disabled}
               onNavigate={onNavigate}
+              onOpenStaff={onOpenStaff}
               onPrompt={onPrompt}
             />
           ))}

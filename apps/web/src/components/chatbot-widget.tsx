@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { ChatMessageView } from "@/components/chat-message-view";
+import { SupportChatPanel } from "@/components/support-chat-panel";
+import { useSupportChat } from "@/components/use-support-chat";
 import { AUTH_SESSION_UPDATED_EVENT, loadActiveAuthSession } from "@/lib/auth-session";
 import {
   EMPTY_FLIGHT_SLOTS,
@@ -124,6 +126,17 @@ function buildFallbackErrorMessage(mode: ChatMode) {
 
 const starterPromptLimit = 2;
 
+// Câu hỏi gần nhất, trừ câu xin gặp nhân viên, để khách khỏi gõ lại.
+export function findQuestionForStaff(messages: StoredChatMessage[]): string {
+  const questions = messages.filter(
+    (message) =>
+      message.role === "user" &&
+      resolveChatIntent(message.content, EMPTY_FLIGHT_SLOTS, getVietnamTodayIso()).kind !== "staff"
+  );
+
+  return questions.at(-1)?.content ?? "";
+}
+
 function ResetIcon() {
   return (
     <svg
@@ -194,6 +207,7 @@ export function ChatbotWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [isSearchPanelVisible, setIsSearchPanelVisible] = useState(false);
   const [activeMode, setActiveMode] = useState<ChatMode>("support");
+  const [isStaffTab, setIsStaffTab] = useState(false);
   const [draftByMode, setDraftByMode] = useState<Record<ChatMode, string>>({
     support: "",
     travel: ""
@@ -216,6 +230,9 @@ export function ChatbotWidget() {
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const hasOpenedRef = useRef(false);
+
+  const staffChat = useSupportChat(userId, isOpen && isStaffTab);
+  const unreadCount = staffChat.conversation?.unreadCount ?? 0;
 
   useEffect(() => {
     const readUserId = () => loadActiveAuthSession()?.user.id ?? null;
@@ -362,7 +379,7 @@ export function ChatbotWidget() {
       0,
       latestMessageOffset - conversationElement.clientHeight + latestMessageRect.height + 20
     );
-  }, [activeMessages.length, activeMode, isOpen, isPending]);
+  }, [activeMessages.length, activeMode, isOpen, isPending, isStaffTab]);
 
   async function submitMessage(rawContent: string) {
     const content = rawContent.trim();
@@ -475,6 +492,14 @@ export function ChatbotWidget() {
     }
   }
 
+  // Khách tự quyết định có gửi câu hỏi được điền sẵn hay không.
+  function openStaffTab() {
+    if (!staffChat.draft && (!staffChat.conversation || staffChat.conversation.status === "CLOSED")) {
+      staffChat.setDraft(findQuestionForStaff(activeMessages));
+    }
+    setIsStaffTab(true);
+  }
+
   // Trên màn hình nhỏ, khung chat che trang vừa mở.
   function closeOnSmallScreen() {
     if (window.matchMedia("(max-width: 820px)").matches) {
@@ -527,27 +552,45 @@ export function ChatbotWidget() {
                     key={mode}
                     type="button"
                     className={`chatbot-mode-tab${
-                      mode === activeMode ? " chatbot-mode-tab-active" : ""
+                      mode === activeMode && !isStaffTab ? " chatbot-mode-tab-active" : ""
                     }`}
-                    onClick={() => setActiveMode(mode)}
-                    aria-pressed={mode === activeMode}
+                    onClick={() => {
+                      setActiveMode(mode);
+                      setIsStaffTab(false);
+                    }}
+                    aria-pressed={mode === activeMode && !isStaffTab}
                     disabled={isPending}
                   >
                     {chatbotModeConfig[mode].label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className={`chatbot-mode-tab${isStaffTab ? " chatbot-mode-tab-active" : ""}`}
+                  onClick={openStaffTab}
+                  aria-pressed={isStaffTab}
+                >
+                  Nhân viên
+                  {unreadCount > 0 ? (
+                    <span className="support-unread" aria-label={`${unreadCount} tin chưa đọc`}>
+                      {unreadCount}
+                    </span>
+                  ) : null}
+                </button>
               </div>
             </div>
             <div className="chatbot-header-actions">
-              <button
-                type="button"
-                className="icon-button chatbot-header-icon chatbot-reset-button"
-                onClick={() => resetConversation(activeMode)}
-                aria-label="Làm mới đoạn chat"
-                disabled={isPending}
-              >
-                <ResetIcon />
-              </button>
+              {isStaffTab ? null : (
+                <button
+                  type="button"
+                  className="icon-button chatbot-header-icon chatbot-reset-button"
+                  onClick={() => resetConversation(activeMode)}
+                  aria-label="Làm mới đoạn chat"
+                  disabled={isPending}
+                >
+                  <ResetIcon />
+                </button>
+              )}
               <button
                 type="button"
                 className="icon-button chatbot-header-icon chatbot-close-button"
@@ -559,6 +602,9 @@ export function ChatbotWidget() {
               </button>
             </div>
           </div>
+          {isStaffTab ? (
+            <SupportChatPanel chat={staffChat} isSignedIn={Boolean(userId)} />
+          ) : (
           <div
             className={`chatbot-body${showPromptGrid ? " chatbot-body-has-starter" : ""}`}
           >
@@ -576,6 +622,7 @@ export function ChatbotWidget() {
                   disabled={isPending}
                   message={message}
                   onNavigate={closeOnSmallScreen}
+                  onOpenStaff={openStaffTab}
                   onPrompt={(prompt) => void submitMessage(prompt)}
                 />
               ))}
@@ -640,6 +687,7 @@ export function ChatbotWidget() {
               </div>
             </form>
           </div>
+          )}
         </div>
       ) : null}
       <button
@@ -649,9 +697,20 @@ export function ChatbotWidget() {
         ref={triggerRef}
         aria-expanded={isOpen}
         aria-controls="chatbot-panel"
-        aria-label={isOpen ? "Đóng trợ lý AI" : "Mở trợ lý AI"}
+        aria-label={
+          isOpen
+            ? "Đóng trợ lý AI"
+            : unreadCount > 0
+              ? `Mở trợ lý AI, ${unreadCount} tin chưa đọc từ nhân viên`
+              : "Mở trợ lý AI"
+        }
       >
         Trợ lý AI
+        {unreadCount > 0 ? (
+          <span className="support-unread" aria-hidden="true">
+            {unreadCount}
+          </span>
+        ) : null}
       </button>
     </div>
   );

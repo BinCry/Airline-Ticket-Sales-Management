@@ -10,7 +10,7 @@ import { BackofficeFinancePageClient } from "@/components/backoffice-finance-pag
 import { BackofficeOperationsPageClient } from "@/components/backoffice-operations-page-client";
 import { BackofficeRevenuePageClient } from "@/components/backoffice-revenue-page-client";
 import { BackofficeSalesPageClient } from "@/components/backoffice-sales-page-client";
-import { BackofficeSupportPageClient } from "@/components/backoffice-support-page-client";
+import { BackofficeSupportWorkspace } from "@/components/backoffice-support-workspace";
 import { backofficeModules } from "@/lib/backoffice-content";
 
 type ModulePageProps = {
@@ -41,7 +41,7 @@ export default async function BackofficeModulePage({ params }: ModulePageProps) 
       );
       break;
     case "support":
-      content = <BackofficeSupportPageClient />;
+      content = <BackofficeSupportWorkspace />;
       break;
     case "finance":
       content = <BackofficeFinancePageClient />;

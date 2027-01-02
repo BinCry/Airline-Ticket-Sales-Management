@@ -11,12 +11,13 @@ import type {
 import type {
   ChatBookingCard,
   ChatFlightCard,
-  ChatPromptAction,
+  ChatStaffAction,
   ChatWidgetAction
 } from "@/lib/chatbot-shared";
 import { fetchFlightSearch, taoDuongDanTimChuyenBay } from "@/lib/flight-search-api";
 import { fetchFlightStatus, taoDuongDanTinhTrangChuyenBay } from "@/lib/flight-status-api";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { SUPPORT_EMAIL, SUPPORT_HOTLINE, supportContactActions } from "@/lib/support-contact";
 import { fetchManageBooking, type ManageBookingOverview } from "@/lib/manage-booking-api";
 
 export interface AssistantReply {
@@ -37,10 +38,7 @@ interface ReplyContext {
 const MAX_FLIGHT_CARDS = 3;
 const REQUEST_TIMEOUT_MS = 10_000;
 const CUSTOMER_PERMISSION = "customer.self_service";
-const HOTLINE = "1900 6868";
-const SUPPORT_EMAIL = "support@vietnam-airlines.vn";
-
-const staffAction: ChatPromptAction = { prompt: "Gặp nhân viên", label: "Gặp nhân viên" };
+const staffAction: ChatStaffAction = { label: "Gặp nhân viên", openStaff: true };
 
 async function withTimeout<T>(request: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -285,11 +283,8 @@ export async function buildAssistantReply(
       return {
         slots: context.slots,
         isPrivate: false,
-        reply: `Bạn gọi tổng đài ${HOTLINE} hoặc gửi email tới ${SUPPORT_EMAIL} để gặp nhân viên nhé.`,
-        actions: [
-          { href: `tel:${HOTLINE.replace(/\s/g, "")}`, label: `Gọi ${HOTLINE}` },
-          { href: `mailto:${SUPPORT_EMAIL}`, label: "Gửi email" }
-        ]
+        reply: `Bạn nhắn trực tiếp với nhân viên ngay tại đây, hoặc gọi ${SUPPORT_HOTLINE} và gửi email tới ${SUPPORT_EMAIL} nhé.`,
+        actions: [{ label: "Chat với nhân viên", openStaff: true }, ...supportContactActions]
       };
     case "booking":
       return replyBooking(intent.code, context);
