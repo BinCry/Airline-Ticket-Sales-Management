@@ -335,7 +335,11 @@ class SeatMapPostgresIntegrationTest {
     List<String> tickets = issue(code);
     bookings.requestRefund(code,new RefundRequestCreateRequest("Hoàn một vé thử",List.of(tickets.getFirst())));
     long refundId = jdbc.queryForObject("select id from refund_request where booking_code=?",Long.class,code);
-    finance.approveRefund(refundId);
+    long staffId = jdbc.queryForObject("select min(id) from user_account",Long.class);
+    finance.approveRefund(new com.qlvmb.airticket.security.AuthenticatedUser(
+        staffId,"staff@example.com","Nhân viên",List.of(),List.of()),refundId);
+    assertThat(jdbc.queryForObject("select count(*) from audit_log where action='finance.refund.approve' and target_id=? and actor_user_id=?",
+        Long.class,String.valueOf(refundId),staffId)).isEqualTo(1L);
     assertThat(occupied(flight,"12A")).isFalse(); assertThat(occupied(flight,"12B")).isTrue();
     checkin.completeCheckin(new CheckinCompleteRequest(code,List.of(tickets.getLast()),List.of()));
     jdbc.update("update booking_seat_selection set seat_number='12C' where seat_number='12B' and booking_id=(select id from booking where booking_code=?)",code);

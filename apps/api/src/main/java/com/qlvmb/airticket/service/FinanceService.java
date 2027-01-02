@@ -1,13 +1,18 @@
 package com.qlvmb.airticket.service;
 
 import com.qlvmb.airticket.domain.dto.FinanceRefundItem;
+import com.qlvmb.airticket.domain.entity.AuditLogEntity;
 import com.qlvmb.airticket.domain.entity.BookingContactEntity;
 import com.qlvmb.airticket.domain.entity.BookingEntity;
 import com.qlvmb.airticket.domain.entity.RefundRequestEntity;
 import com.qlvmb.airticket.domain.entity.TicketEntity;
+import com.qlvmb.airticket.domain.entity.UserAccountEntity;
 import com.qlvmb.airticket.exception.BadRequestException;
 import com.qlvmb.airticket.exception.NotFoundException;
+import com.qlvmb.airticket.repository.AuditLogRepository;
 import com.qlvmb.airticket.repository.RefundRequestRepository;
+import com.qlvmb.airticket.repository.UserAccountRepository;
+import com.qlvmb.airticket.security.AuthenticatedUser;
 import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +39,8 @@ public class FinanceService {
   private final SeatMapService seatMapService;
   private final com.qlvmb.airticket.repository.BaggageTrackingRepository baggageRepository;
   private final BookingService bookingService;
+  private final UserAccountRepository userAccountRepository;
+  private final AuditLogRepository auditLogRepository;
 
   @org.springframework.beans.factory.annotation.Autowired
   public FinanceService(
@@ -41,13 +48,17 @@ public class FinanceService {
       NotificationOutboxService notificationOutboxService,
       SeatMapService seatMapService,
       com.qlvmb.airticket.repository.BaggageTrackingRepository baggageRepository,
-      BookingService bookingService
+      BookingService bookingService,
+      UserAccountRepository userAccountRepository,
+      AuditLogRepository auditLogRepository
   ) {
     this.refundRequestRepository = refundRequestRepository;
     this.notificationOutboxService = notificationOutboxService;
     this.seatMapService = seatMapService;
     this.baggageRepository = baggageRepository;
     this.bookingService = bookingService;
+    this.userAccountRepository = userAccountRepository;
+    this.auditLogRepository = auditLogRepository;
   }
 
   @Transactional(readOnly = true)
@@ -58,7 +69,7 @@ public class FinanceService {
   }
 
   @Transactional
-  public FinanceRefundItem approveRefund(long refundRequestId) {
+  public FinanceRefundItem approveRefund(AuthenticatedUser actor, long refundRequestId) {
     RefundRequestEntity refundRequest = lockRefundRequest(refundRequestId);
     BookingEntity booking = refundRequest.getBooking();
 
@@ -105,13 +116,14 @@ public class FinanceService {
     } else {
       booking.markCancelled(currentTime);
     }
+    writeAudit(actor, "finance.refund.approve", "duyệt", refundRequest, currentTime);
     notificationOutboxService.createAndSendRefundStatusEmail(booking, refundRequest);
 
     return mapRefundItem(refundRequest);
   }
 
   @Transactional
-  public FinanceRefundItem rejectRefund(long refundRequestId) {
+  public FinanceRefundItem rejectRefund(AuthenticatedUser actor, long refundRequestId) {
     RefundRequestEntity refundRequest = lockRefundRequest(refundRequestId);
     BookingEntity booking = refundRequest.getBooking();
 
@@ -124,6 +136,7 @@ public class FinanceService {
     if (booking.isRefundPending()) {
       booking.markTicketedAgain(currentTime);
     }
+    writeAudit(actor, "finance.refund.reject", "từ chối", refundRequest, currentTime);
     notificationOutboxService.createAndSendRefundStatusEmail(booking, refundRequest);
 
     return mapRefundItem(refundRequest);
@@ -136,6 +149,27 @@ public class FinanceService {
       throw new BadRequestException(REFUND_HIDE_INVALID_MESSAGE);
     }
     refundRequest.hideFromUi(OffsetDateTime.now());
+  }
+
+  // Nhật ký được ghi cùng giao dịch với quyết định hoàn tiền để không có quyết định nào thiếu người chịu trách nhiệm.
+  private void writeAudit(
+      AuthenticatedUser actor,
+      String action,
+      String verb,
+      RefundRequestEntity refundRequest,
+      OffsetDateTime createdAt
+  ) {
+    UserAccountEntity actorAccount = userAccountRepository.findOneWithRolesById(actor.userId())
+        .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản nội bộ đang thao tác."));
+    auditLogRepository.save(AuditLogEntity.create(
+        actorAccount,
+        action,
+        "refund_request",
+        String.valueOf(refundRequest.getId()),
+        "Nhân viên đã " + verb + " yêu cầu hoàn vé của đặt chỗ " + refundRequest.getBooking().getBookingCode()
+            + ", số tiền " + refundRequest.getRefundAmount() + " VND.",
+        createdAt
+    ));
   }
 
   private RefundRequestEntity lockRefundRequest(long refundRequestId) {

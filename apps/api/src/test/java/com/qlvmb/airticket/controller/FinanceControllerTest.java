@@ -116,7 +116,9 @@ class FinanceControllerTest {
 
   @Test
   void approveRefund_shouldReturnUpdatedRefund() throws Exception {
-    Mockito.when(financeService.approveRefund(55L)).thenReturn(
+    Mockito.when(financeService.approveRefund(
+        org.mockito.ArgumentMatchers.argThat(actor -> actor != null && actor.userId().equals(201L)),
+        org.mockito.ArgumentMatchers.eq(55L))).thenReturn(
         new FinanceRefundItem(
             55L,
             "A6C2P1",

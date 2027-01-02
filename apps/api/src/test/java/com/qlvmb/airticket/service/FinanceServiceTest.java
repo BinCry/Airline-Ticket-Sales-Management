@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.qlvmb.airticket.domain.entity.AuditLogEntity;
 import com.qlvmb.airticket.domain.entity.BookingContactEntity;
 import com.qlvmb.airticket.domain.entity.BookingEntity;
 import com.qlvmb.airticket.domain.entity.BookingPassengerEntity;
@@ -15,10 +16,14 @@ import com.qlvmb.airticket.domain.entity.BaggageTrackingEntity;
 import com.qlvmb.airticket.domain.entity.FlightFareInventoryEntity;
 import com.qlvmb.airticket.domain.entity.RefundRequestEntity;
 import com.qlvmb.airticket.domain.entity.TicketEntity;
+import com.qlvmb.airticket.domain.entity.UserAccountEntity;
 import com.qlvmb.airticket.exception.BadRequestException;
 import com.qlvmb.airticket.exception.NotFoundException;
+import com.qlvmb.airticket.repository.AuditLogRepository;
 import com.qlvmb.airticket.repository.RefundRequestRepository;
 import com.qlvmb.airticket.repository.BaggageTrackingRepository;
+import com.qlvmb.airticket.repository.UserAccountRepository;
+import com.qlvmb.airticket.security.AuthenticatedUser;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -26,6 +31,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -43,12 +49,24 @@ class FinanceServiceTest {
   @Mock
   private BookingService bookingService;
 
+  @Mock
+  private UserAccountRepository userAccountRepository;
+  @Mock
+  private AuditLogRepository auditLogRepository;
+  @Mock
+  private UserAccountEntity actorAccount;
+
+  private static final AuthenticatedUser ACTOR = new AuthenticatedUser(
+      7L, "support@example.com", "Nhân viên hỗ trợ", List.of("customer_support"), List.of("backoffice.finance"));
+
   private FinanceService financeService;
   @Mock private SeatMapService seatMapService;
 
   @BeforeEach
   void setUp() {
-    financeService = new FinanceService(refundRequestRepository, notificationOutboxService, seatMapService, baggageRepository, bookingService);
+    financeService = new FinanceService(refundRequestRepository, notificationOutboxService, seatMapService, baggageRepository, bookingService,
+        userAccountRepository, auditLogRepository);
+    org.mockito.Mockito.lenient().when(userAccountRepository.findOneWithRolesById(7L)).thenReturn(Optional.of(actorAccount));
     org.mockito.Mockito.lenient().when(bookingService.isRefundRequestCurrent(any())).thenReturn(true);
     org.mockito.Mockito.lenient().when(baggageRepository.findByBookingId(org.mockito.ArgumentMatchers.isNull()))
         .thenReturn(List.of());
@@ -64,7 +82,7 @@ class FinanceServiceTest {
     when(baggageRepository.findByBookingId(org.mockito.ArgumentMatchers.isNull())).thenReturn(List.of(baggage));
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    assertThatThrownBy(() -> financeService.approveRefund(55L))
+    assertThatThrownBy(() -> financeService.approveRefund(ACTOR, 55L))
         .isInstanceOf(BadRequestException.class);
   }
 
@@ -77,7 +95,7 @@ class FinanceServiceTest {
     when(baggageRepository.findByBookingId(org.mockito.ArgumentMatchers.isNull())).thenReturn(List.of(baggage));
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    var response = financeService.approveRefund(55L);
+    var response = financeService.approveRefund(ACTOR, 55L);
 
     assertThat(response.status()).isEqualTo("approved");
   }
@@ -101,7 +119,7 @@ class FinanceServiceTest {
         .thenReturn(List.of(baggage));
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    assertThatThrownBy(() -> financeService.approveRefund(55L))
+    assertThatThrownBy(() -> financeService.approveRefund(ACTOR, 55L))
         .isInstanceOf(BadRequestException.class);
   }
 
@@ -114,7 +132,7 @@ class FinanceServiceTest {
     when(baggageRepository.findByBookingId(org.mockito.ArgumentMatchers.isNull())).thenReturn(List.of(baggage));
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    var response = financeService.approveRefund(55L);
+    var response = financeService.approveRefund(ACTOR, 55L);
 
     assertThat(response.status()).isEqualTo("approved");
     assertThat(response.refundAmount()).isEqualTo(fixture.refundRequest.getRefundAmount());
@@ -126,7 +144,7 @@ class FinanceServiceTest {
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
     when(bookingService.isRefundRequestCurrent(fixture.refundRequest)).thenReturn(false);
 
-    assertThatThrownBy(() -> financeService.approveRefund(55L))
+    assertThatThrownBy(() -> financeService.approveRefund(ACTOR, 55L))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("Dữ liệu vé hoặc hành lý đã thay đổi kể từ khi tạo yêu cầu; vui lòng từ chối yêu cầu này.");
 
@@ -141,7 +159,7 @@ class FinanceServiceTest {
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
     when(bookingService.isRefundRequestCurrent(fixture.refundRequest)).thenReturn(false);
 
-    assertThatThrownBy(() -> financeService.approveRefund(55L))
+    assertThatThrownBy(() -> financeService.approveRefund(ACTOR, 55L))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("Dữ liệu vé hoặc hành lý đã thay đổi kể từ khi tạo yêu cầu; vui lòng từ chối yêu cầu này.");
 
@@ -153,7 +171,7 @@ class FinanceServiceTest {
     Fixture fixture = pendingRefundFixture();
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    var response = financeService.approveRefund(55L);
+    var response = financeService.approveRefund(ACTOR, 55L);
 
     assertThat(response.status()).isEqualTo("approved");
     assertThat(response.bookingStatus()).isEqualTo("cancelled");
@@ -169,7 +187,7 @@ class FinanceServiceTest {
     Fixture fixture = pendingRefundFixture();
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    var response = financeService.rejectRefund(55L);
+    var response = financeService.rejectRefund(ACTOR, 55L);
 
     assertThat(response.status()).isEqualTo("rejected");
     assertThat(response.bookingStatus()).isEqualTo("ticketed");
@@ -180,11 +198,53 @@ class FinanceServiceTest {
   }
 
   @Test
+  void approveRefund_shouldWriteAuditLogWithActor() {
+    Fixture fixture = pendingRefundFixture();
+    when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
+
+    financeService.approveRefund(ACTOR, 55L);
+
+    assertAudit("finance.refund.approve", "duyệt");
+  }
+
+  @Test
+  void rejectRefund_shouldWriteAuditLogWithActor() {
+    Fixture fixture = pendingRefundFixture();
+    when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
+
+    financeService.rejectRefund(ACTOR, 55L);
+
+    assertAudit("finance.refund.reject", "từ chối");
+  }
+
+  @Test
+  void approveRefund_shouldNotWriteAuditLogWhenRejectedByRules() {
+    Fixture fixture = pendingRefundFixture();
+    when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
+    when(bookingService.isRefundRequestCurrent(fixture.refundRequest)).thenReturn(false);
+
+    assertThatThrownBy(() -> financeService.approveRefund(ACTOR, 55L)).isInstanceOf(BadRequestException.class);
+
+    org.mockito.Mockito.verifyNoInteractions(auditLogRepository);
+  }
+
+  private void assertAudit(String action, String verb) {
+    ArgumentCaptor<AuditLogEntity> captor = ArgumentCaptor.forClass(AuditLogEntity.class);
+    verify(auditLogRepository).save(captor.capture());
+    AuditLogEntity log = captor.getValue();
+    assertThat(log.getActorUserAccount()).isSameAs(actorAccount);
+    assertThat(log.getAction()).isEqualTo(action);
+    assertThat(log.getTargetType()).isEqualTo("refund_request");
+    assertThat(log.getTargetId()).isEqualTo("55");
+    assertThat(log.getDetail()).contains(verb, "A6C2P1", "1490000");
+  }
+
+  @Test
   void approveRefund_shouldKeepBookingTicketedWhenOnlyReturnLegIsRefunded() {
     PartialFixture fixture = pendingPartialRefundFixture();
     when(refundRequestRepository.lockDetailedById(56L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    var response = financeService.approveRefund(56L);
+    var response = financeService.approveRefund(ACTOR, 56L);
 
     assertThat(response.status()).isEqualTo("approved");
     assertThat(response.bookingStatus()).isEqualTo("ticketed");
@@ -199,7 +259,7 @@ class FinanceServiceTest {
     fixture.refundRequest.markApproved(OffsetDateTime.now());
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    assertThatThrownBy(() -> financeService.approveRefund(55L))
+    assertThatThrownBy(() -> financeService.approveRefund(ACTOR, 55L))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("Yêu cầu hoàn vé này không còn ở trạng thái chờ duyệt.");
   }
@@ -210,7 +270,7 @@ class FinanceServiceTest {
     fixture.booking.markTicketedAgain(OffsetDateTime.now());
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.of(fixture.refundRequest));
 
-    assertThatThrownBy(() -> financeService.rejectRefund(55L))
+    assertThatThrownBy(() -> financeService.rejectRefund(ACTOR, 55L))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("Yêu cầu hoàn vé này không còn ở trạng thái có thể từ chối.");
   }
@@ -219,7 +279,7 @@ class FinanceServiceTest {
   void approveRefund_shouldThrowNotFoundWhenRefundMissing() {
     when(refundRequestRepository.lockDetailedById(55L)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> financeService.approveRefund(55L))
+    assertThatThrownBy(() -> financeService.approveRefund(ACTOR, 55L))
         .isInstanceOf(NotFoundException.class)
         .hasMessage("Không tìm thấy yêu cầu hoàn vé tương ứng.");
   }
