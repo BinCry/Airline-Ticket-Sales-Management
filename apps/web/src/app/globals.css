@@ -2158,6 +2158,57 @@ img {
   max-width: 100%;
 }
 
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(18, 61, 105, 0.07);
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.status-chip-success {
+  background: var(--success-soft);
+  color: #0a6446;
+}
+
+.status-chip-warning {
+  background: var(--warning-soft);
+  color: #7d4a07;
+}
+
+.status-chip-danger {
+  background: var(--danger-soft);
+  color: #9c3030;
+}
+
+.status-chip-info {
+  background: rgba(27, 91, 144, 0.16);
+}
+
+.published-content-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px;
+}
+
+/* Thẻ tóm tắt khu nhân viên tự xuống dòng thay vì bị ép hẹp trên điện thoại. */
+.card-grid.backoffice-summary-grid,
+.metric-grid.backoffice-summary-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+
+.published-content-grid h3 {
+  margin: 10px 0 8px;
+}
+
+.published-content-banner {
+  border-top: 4px solid var(--primary);
+}
+
 .booking-baggage-actions {
   display: flex;
   justify-content: flex-end;
@@ -3390,6 +3441,11 @@ img {
 
 .booking-summary-card p {
   color: rgba(255, 248, 239, 0.8);
+}
+
+/* Nền hover mặc định trong suốt nên chữ xanh đậm chìm vào thẻ xanh đậm. */
+.booking-summary-card .button-secondary:hover:not(:disabled) {
+  background: #ffffff;
 }
 
 .booking-summary-card .assurance-row {

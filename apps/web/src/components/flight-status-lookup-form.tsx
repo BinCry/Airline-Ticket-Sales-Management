@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { DateField } from "@/components/date-field";
 
@@ -19,6 +19,12 @@ export function FlightStatusLookupForm({
   const router = useRouter();
   const [flightCode, setFlightCode] = useState(code);
   const [flightDate, setFlightDate] = useState(date || ngayHienTai);
+
+  // Đồng bộ form khi URL đổi trong cùng trang, ví dụ sau khi bấm "Tra cứu nhanh".
+  useEffect(() => {
+    setFlightCode(code);
+    setFlightDate(date || ngayHienTai);
+  }, [code, date, ngayHienTai]);
 
   function xuLyTraCuu(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
