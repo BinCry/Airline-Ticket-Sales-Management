@@ -3,6 +3,7 @@ import {
   findFlightCode,
   findLocations,
   findPhrase,
+  isCommonWord,
   looksLikeGeneratedCode,
   mentionsReturnTrip,
   parseTravelDate,
@@ -50,7 +51,25 @@ function hasAny(tokens: ChatToken[], phrases: string[]): boolean {
 }
 
 function isStaffRequest(tokens: ChatToken[]): boolean {
-  if (hasAny(tokens, ["người thật", "tổng đài", "hotline", "tư vấn viên"])) {
+  if (
+    hasAny(tokens, [
+      "người thật",
+      "tổng đài",
+      "hotline",
+      "tư vấn viên",
+      "nhân viên hỗ trợ",
+      "nhân viên tư vấn",
+      "số điện thoại hỗ trợ",
+      "số điện thoại liên hệ"
+    ])
+  ) {
+    return true;
+  }
+
+  // "tôi cần tư vấn" là muốn gặp người; "tư vấn du lịch Đà Nẵng" thì không.
+  const advice = findPhrase(tokens, "tư vấn");
+  const fillers = new Set(["them", "voi", "a", "nhe", "giup", "minh", "toi", "em"]);
+  if (advice >= 0 && tokens.slice(advice + 2).every((token) => fillers.has(token.plain))) {
     return true;
   }
 
@@ -109,6 +128,14 @@ function isTripPlanning(tokens: ChatToken[]): boolean {
   return hasCue && !hasAny(tokens, ["vé", "chuyến bay", "lịch bay"]);
 }
 
+// Xe và tàu từ sân bay không có trong dữ liệu chuyến bay.
+function isGroundTransport(tokens: ChatToken[]): boolean {
+  return (
+    hasAny(tokens, ["xe buýt", "xe bus", "xe ôm", "thuê xe", "đưa đón", "taxi", "grab", "tàu hỏa"]) &&
+    !hasAny(tokens, ["vé máy bay", "chuyến bay", "lịch bay"])
+  );
+}
+
 // "về" phải có dấu, vì "ve" cũng là "vé".
 function isReturnLeg(tokens: ChatToken[]): boolean {
   return tokens.some((token) => token.raw.toLocaleLowerCase("vi-VN") === "về");
@@ -150,13 +177,17 @@ function findRequestedBookingCode(
   // Khách trả lời "mrvqjd" ngay sau khi được hỏi mã.
   if (isAwaitingCode && tokens.length === 1) {
     const typed = tokens[0].raw.toUpperCase();
-    return looksLikeGeneratedCode(typed) ? typed : null;
+    return looksLikeGeneratedCode(typed) && !isCommonWord(typed) ? typed : null;
   }
 
   const isLookup = hasAny(tokens, ["xem", "kiểm tra", "check", "tra", "tìm"]);
   return (
     tokens.find(
-      ({ raw }) => looksLikeGeneratedCode(raw) && !findFlightCode(raw) && (/\d/.test(raw) || isLookup)
+      ({ raw }) =>
+        looksLikeGeneratedCode(raw) &&
+        !isCommonWord(raw) &&
+        !findFlightCode(raw) &&
+        (/\d/.test(raw) || isLookup)
     )?.raw ?? null
   );
 }
@@ -181,7 +212,11 @@ function isRoute(tokens: ChatToken[], [first, second]: LocationMention[]): boole
   }
 
   const between = tokens.slice(first.end, second.start);
-  if (/[,;/&+]/.test(tokens[second.start].before) || between.length > 3) {
+  const isAirportCode = ({ code, start }: LocationMention) =>
+    tokens[start].raw.toUpperCase() === code;
+  // "SGN/HAN" là chặng bay, còn "Đà Nẵng/Phú Quốc" là liệt kê.
+  const separators = isAirportCode(first) && isAirportCode(second) ? /[,;&+]/ : /[,;/&+]/;
+  if (separators.test(tokens[second.start].before) || between.length > 3) {
     return false;
   }
 
@@ -270,7 +305,12 @@ export function resolveChatIntent(
     return { kind: "flight-status", code: flightCode };
   }
 
-  if (isAfterSales || looksLikeWeatherQuestion(message) || isTripPlanning(tokens)) {
+  if (
+    isAfterSales ||
+    looksLikeWeatherQuestion(message) ||
+    isTripPlanning(tokens) ||
+    isGroundTransport(tokens)
+  ) {
     return { kind: "none" };
   }
 

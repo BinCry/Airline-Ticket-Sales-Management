@@ -53,6 +53,23 @@ function createInitialMessagesByMode(): Record<ChatMode, StoredChatMessage[]> {
   };
 }
 
+// Đã trò chuyện thì cần nói vì sao nội dung biến mất.
+function createMessagesAfterSignOut(mode: ChatMode, previousMessages: StoredChatMessage[]) {
+  const messages = createInitialMessages(mode);
+
+  if (previousMessages.some((message) => message.role === "user")) {
+    messages.push(
+      createMessage(
+        "assistant",
+        "Phiên đăng nhập đã kết thúc nên mình đã xóa cuộc trò chuyện trước để giữ riêng tư cho bạn.",
+        { actions: [{ href: "/login", label: "Đăng nhập" }] }
+      )
+    );
+  }
+
+  return messages;
+}
+
 const emptySlotsByMode: Record<ChatMode, FlightSlots> = {
   support: EMPTY_FLIGHT_SLOTS,
   travel: EMPTY_FLIGHT_SLOTS
@@ -227,7 +244,14 @@ export function ChatbotWidget() {
       if (previousUserId !== null) {
         conversationVersionRef.current += 1;
         clearConversation(getSessionStorage());
-        setMessagesByMode(createInitialMessagesByMode());
+        setMessagesByMode((previousState) =>
+          nextUserId === null
+            ? {
+                support: createMessagesAfterSignOut("support", previousState.support),
+                travel: createMessagesAfterSignOut("travel", previousState.travel)
+              }
+            : createInitialMessagesByMode()
+        );
         setSlotsByMode(emptySlotsByMode);
         setDraftByMode({ support: "", travel: "" });
         setErrorByMode({ support: "", travel: "" });

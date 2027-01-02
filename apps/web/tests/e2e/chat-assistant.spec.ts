@@ -199,6 +199,8 @@ test("đăng xuất thì xóa cuộc trò chuyện, làm mới phiên thì giữ
   await dangXuat(page);
   await expect(the).toHaveCount(0);
   await expect(page.locator(".chat-message-user")).toHaveCount(0);
+  await expect(page.locator("#chatbot-panel")).toContainText("Phiên đăng nhập đã kết thúc");
+  await expect(page.locator('#chatbot-panel a[href="/login"]')).toBeVisible();
   expect(await page.evaluate((key) => sessionStorage.getItem(key), STORAGE_KEY)).not.toContain("MRV5JD");
 });
 

@@ -196,4 +196,24 @@ describe("chat-assistant-intent", () => {
       slots: { from: { code: "SGN" }, date: "2027-01-10" }
     });
   });
+
+  it.each([
+    ["THANKS", "none"],
+    ["xem giúp PLEASE", "none"],
+    ["xe buýt từ sân bay Nội Bài về Hà Nội", "none"],
+    ["taxi tu Tan Son Nhat ve Sai Gon", "none"],
+    ["Có vé máy bay Sài Gòn Hà Nội và thuê xe không?", "flight-search"],
+    ["SGN/HAN 10/1", "flight-search"],
+    ["sgn/han", "flight-search"],
+    ["Đà Nẵng/Phú Quốc nơi nào đẹp?", "none"],
+    ["nhân viên hỗ trợ", "staff"],
+    ["tôi cần tư vấn", "staff"],
+    ["Mình muốn được tư vấn thêm ạ", "staff"],
+    ["Số điện thoại hỗ trợ là gì", "staff"],
+    ["so dien thoai lien he", "staff"],
+    ["Tôi muốn đổi số điện thoại", "none"],
+    ["tôi cần tư vấn du lịch Đà Nẵng", "none"]
+  ])("lỗi nhỏ sau rà soát: %s → %s", (text, kind) => {
+    expect(ask(text).kind).toBe(kind);
+  });
 });

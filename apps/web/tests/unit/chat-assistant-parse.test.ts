@@ -110,4 +110,23 @@ describe("chat-assistant-parse", () => {
   ])("không coi là ngày: %s", (text) => {
     expect(parseTravelDate(text, TODAY)).toEqual({ status: "none" });
   });
+
+  it.each([
+    ["vé cho chị Mai đi Hà Nội", null],
+    ["ve cho chi mai di Ha Noi", null],
+    ["cảm ơn chị Mai", null],
+    ["khách Nguyễn Thị Mai", null],
+    ["vé cho chị Mai ngày mai", "2027-01-03"],
+    ["em mai bay", "2027-01-03"],
+    ["Mai đi Hà Nội", "2027-01-03"]
+  ])("phân biệt tên Mai với ngày mai: %s", (text, isoDate) => {
+    expect(parseTravelDate(text, TODAY)).toEqual(
+      isoDate ? { status: "valid", isoDate } : { status: "none" }
+    );
+  });
+
+  it.each(["THANKS", "PLEASE", "CANCEL"])("không coi từ thông dụng là mã: %s", (text) => {
+    expect(findBookingCode(text, false)).toBeNull();
+    expect(findBookingCode(`${text} đơn của tôi`, true)).toBeNull();
+  });
 });

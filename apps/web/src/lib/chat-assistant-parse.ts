@@ -260,6 +260,18 @@ function resolveDayOfMonth(day: number, todayIso: string): ParsedDate {
   return { status: "invalid" };
 }
 
+const personTitles = new Set(["chi", "anh", "em", "co", "chu", "bac", "ba", "ban", "thi", "ten"]);
+const beforePersonTitles = new Set(["cho", "cua", "voi", "gap", "on", "va"]);
+
+// "chị Mai" và "cho chi mai" là tên người; "em mai bay" vẫn là ngày mai.
+function isPersonNamedMai(tokens: ChatToken[], index: number): boolean {
+  return (
+    tokens[index].plain === "mai" &&
+    personTitles.has(tokens[index - 1]?.plain ?? "") &&
+    (/^M/.test(tokens[index].raw) || beforePersonTitles.has(tokens[index - 2]?.plain ?? ""))
+  );
+}
+
 export function parseTravelDate(text: string, todayIso: string): ParsedDate {
   const tokens = tokenizeChatText(text);
   const plainText = tokens.map((token) => token.plain).join(" ");
@@ -301,8 +313,9 @@ export function parseTravelDate(text: string, todayIso: string): ParsedDate {
     return { status: "valid", isoDate: resolveWeekday(weekday, isNextWeek, todayIso) };
   }
 
+  const dateTokens = tokens.filter((_token, index) => !isPersonNamedMai(tokens, index));
   const relative = relativeDays.find(({ phrases }) =>
-    phrases.some((phrase) => findPhrase(tokens, phrase) >= 0)
+    phrases.some((phrase) => findPhrase(dateTokens, phrase) >= 0)
   );
   // "mốt" phải có dấu, vì "mot" thường là "một".
   const days = relative?.days ?? (tokens.some((token) => normalizeWord(token.raw) === "mốt") ? 2 : null);
@@ -330,6 +343,26 @@ export function looksLikeGeneratedCode(word: string): boolean {
   );
 }
 
+const commonWords = new Set([
+  "THANKS",
+  "PLEASE",
+  "CANCEL",
+  "REFUND",
+  "TICKET",
+  "RETURN",
+  "CHANGE",
+  "SUMMER",
+  "WINTER",
+  "SUNDAY",
+  "MONDAY",
+  "FRIDAY"
+]);
+
+/** Từ tiếng Anh 6 chữ hay gặp, không phải mã đặt chỗ. */
+export function isCommonWord(word: string): boolean {
+  return commonWords.has(word.toUpperCase());
+}
+
 export function findBookingCode(text: string, hasBookingPhrase: boolean): string | null {
   const tokens = tokenizeChatText(text);
   const locationIndexes = new Set(
@@ -341,7 +374,9 @@ export function findBookingCode(text: string, hasBookingPhrase: boolean): string
     .map((token, index) => ({ raw: token.raw, index }))
     .filter(
       ({ raw, index }) =>
-        /^(?=.*[A-Za-z])[A-Za-z0-9]{6}$/.test(raw) && !locationIndexes.has(index)
+        /^(?=.*[A-Za-z])[A-Za-z0-9]{6}$/.test(raw) &&
+        !isCommonWord(raw) &&
+        !locationIndexes.has(index)
     );
   const isDistinct = (raw: string) => /\d/.test(raw) || raw === raw.toUpperCase();
 
